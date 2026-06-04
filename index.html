@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Imperium Mediævi – 4X Strategie</title>
+<style>
+/* ── Reset & Body ───────────────────────────────────────────── */
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:#0a0806;overflow:hidden;
+  font-family:'Palatino Linotype','Book Antiqua',Palatino,serif;
+  color:#d4b878;user-select:none;
+}
+
+/* ── Setup-Bildschirm ───────────────────────────────────────── */
+#setup-screen{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;min-height:100vh;gap:1.6rem;
+  text-align:center;padding:2rem;
+  background:radial-gradient(ellipse at 50% 35%,#1c0f06 0%,#0a0806 70%);
+}
+#setup-screen h1{
+  font-size:clamp(2rem,5vw,3.2rem);color:#c9a227;
+  letter-spacing:5px;text-shadow:0 0 30px rgba(201,162,39,.45),0 2px 4px rgba(0,0,0,.8);
+}
+#setup-screen h2{font-size:1.05rem;color:#d4b878;opacity:.6;font-style:italic;letter-spacing:1px;}
+.hr-gold{width:320px;height:1px;background:linear-gradient(to right,transparent,#c9a227,transparent);}
+#setup-screen p{color:#d4b878;opacity:.7;font-size:.95rem;letter-spacing:1px;}
+.player-select{display:flex;gap:.7rem;}
+.player-btn{
+  width:56px;height:56px;border:2px solid #6a4e1a;background:#3a2010;
+  color:#d4b878;font-size:1.4rem;font-family:inherit;cursor:pointer;
+  border-radius:6px;transition:all .18s;
+}
+.player-btn:hover{border-color:#c9a227;color:#c9a227;}
+.player-btn.selected{background:#c9a227;border-color:#c9a227;color:#1a0c04;font-weight:bold;}
+.start-btn{
+  padding:.85rem 2.8rem;border:2px solid #c9a227;background:#3a2010;
+  color:#c9a227;font-size:1.1rem;font-family:inherit;letter-spacing:3px;
+  cursor:pointer;border-radius:6px;transition:all .18s;
+}
+.start-btn:hover{background:#c9a227;color:#1a0c04;}
+.legend-row{display:flex;gap:1.3rem;flex-wrap:wrap;justify-content:center;font-size:.8rem;opacity:.65;}
+.legend-item{display:flex;align-items:center;gap:.35rem;}
+.legend-dot{width:13px;height:13px;border-radius:3px;}
+
+/* ── Fraktionswahl-Screen ───────────────────────────────────── */
+#faction-screen{
+  display:none;flex-direction:column;align-items:center;
+  justify-content:flex-start;min-height:100vh;gap:1.2rem;
+  padding:2rem 1rem 3rem;
+  background:radial-gradient(ellipse at 50% 35%,#1c0f06 0%,#0a0806 70%);
+  overflow-y:auto;
+}
+#faction-screen h2{
+  font-size:clamp(1.3rem,3vw,2rem);color:#c9a227;
+  letter-spacing:3px;text-align:center;margin-bottom:.2rem;
+}
+#faction-screen .faction-prompt{
+  font-size:.92rem;color:#d4b878;opacity:.75;font-style:italic;letter-spacing:1px;text-align:center;
+}
+.faction-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));
+  gap:.9rem;width:100%;max-width:1100px;
+}
+.faction-card{
+  border:1px solid rgba(201,162,39,.35);background:rgba(20,12,4,.82);
+  border-radius:8px;padding:1rem 1.1rem;cursor:pointer;
+  transition:border-color .18s,background .18s,opacity .18s;
+}
+.faction-card:hover:not(.taken){
+  border-color:#c9a227;background:rgba(40,24,8,.9);
+}
+.faction-card.taken{opacity:.32;cursor:default;pointer-events:none;}
+.faction-card h3{
+  font-size:1rem;color:#c9a227;margin-bottom:.22rem;letter-spacing:.5px;
+}
+.faction-card .fc-flavor{
+  font-size:.75rem;color:#d4b878;opacity:.65;font-style:italic;margin-bottom:.55rem;
+}
+.fc-general-block{
+  border-top:1px solid rgba(201,162,39,.2);padding-top:.45rem;margin-top:.3rem;
+  font-size:.74rem;color:#d4b878;line-height:1.6;
+}
+.fc-general-block strong{color:#c9a227;}
+.fc-ability{
+  margin-top:.35rem;padding:.3rem .45rem;
+  background:rgba(201,162,39,.07);border-left:2px solid rgba(201,162,39,.4);
+  border-radius:3px;font-size:.72rem;color:#d4b878;opacity:.85;line-height:1.5;
+}
+
+/* ── Spielbildschirm ────────────────────────────────────────── */
+#game-screen{display:none;position:fixed;top:0;left:0;width:100%;height:100%;}
+#game-canvas{position:absolute;top:0;left:0;display:block;}
+
+/* ── HUD (overlay über Canvas) ──────────────────────────────── */
+#hud{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;
+}
+#hud>*{pointer-events:auto;}
+
+/* Gemeinsame HUD-Panel-Optik */
+.hud-panel{
+  background:rgba(12,8,4,.88);border:1px solid rgba(201,162,39,.4);
+  border-radius:7px;padding:.65rem .9rem;backdrop-filter:blur(4px);
+}
+.hud-row{display:flex;align-items:center;gap:.5rem;}
+
+/* Oben-Links: Runde + Spieler */
+#hud-tl{position:absolute;top:12px;left:12px;min-width:200px;}
+#round-disp{font-size:.9rem;color:#c9a227;letter-spacing:1px;margin-bottom:.3rem;}
+#player-info-row{display:flex;align-items:center;gap:.55rem;font-size:1rem;}
+#player-badge-dot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.25);flex-shrink:0;}
+#player-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem;}
+.p-chip{
+  display:flex;align-items:center;gap:.35rem;
+  padding:.2rem .55rem;background:rgba(20,12,4,.7);
+  border:1px solid rgba(201,162,39,.2);border-radius:12px;
+  font-size:.72rem;opacity:.5;transition:opacity .2s,border-color .2s;
+}
+.p-chip.active-chip{opacity:1;border-color:#c9a227;}
+.p-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+/* Oben-Rechts: Buttons */
+#hud-tr{position:absolute;top:12px;right:12px;}
+.hud-btn{
+  padding:.42rem 1rem;border:1px solid rgba(201,162,39,.5);
+  background:rgba(15,10,4,.85);color:#c9a227;
+  font-family:inherit;font-size:.88rem;letter-spacing:.5px;
+  cursor:pointer;border-radius:5px;transition:all .18s;
+}
+.hud-btn:hover{background:#c9a227;color:#1a0c04;}
+.hud-btn:disabled{opacity:.35;cursor:default;}
+.hud-btn#end-turn-btn{opacity:.4;cursor:default;}
+.hud-btn#end-turn-btn.ready{opacity:1;cursor:pointer;}
+.zoom-btn{width:34px;height:34px;padding:0;font-size:1.1rem;text-align:center;}
+
+/* Status-Leiste (mittig unten) */
+#status-bar{
+  position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+  padding:.38rem 1.2rem;background:rgba(12,8,4,.88);
+  border:1px solid rgba(201,162,39,.3);border-radius:20px;
+  font-size:.82rem;font-style:italic;color:#d4b878;
+  white-space:nowrap;pointer-events:none;
+}
+
+/* Unten-Links: Info-Panel */
+#info-panel{position:absolute;bottom:52px;left:12px;width:220px;display:none;}
+#info-title{font-size:1rem;color:#c9a227;margin-bottom:.4rem;border-bottom:1px solid rgba(201,162,39,.3);padding-bottom:.3rem;}
+#info-body{font-size:.78rem;line-height:1.7;color:#d4b878;}
+#info-actions{margin-top:.5rem;display:flex;gap:.4rem;}
+.info-action-btn{
+  flex:1;padding:.3rem .4rem;border:1px solid rgba(201,162,39,.4);
+  background:rgba(30,18,8,.7);color:#c9a227;font-family:inherit;
+  font-size:.72rem;cursor:pointer;border-radius:4px;text-align:center;
+}
+.info-action-btn:disabled{opacity:.35;cursor:default;}
+
+/* Unten-Rechts: Minimap */
+#minimap-wrap{position:absolute;bottom:12px;right:12px;}
+#minimap-canvas{display:block;border-radius:4px;cursor:pointer;}
+#minimap-label{font-size:.65rem;color:#c9a227;opacity:.6;text-align:center;margin-top:2px;}
+
+/* ── Kampf-Overlay ──────────────────────────────────────────── */
+#combat-overlay,#unit-table-overlay{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:rgba(20,10,5,.97);border:2px solid #8B6914;border-radius:8px;
+  color:#e8d5a0;font-family:'Palatino Linotype','Book Antiqua',Palatino,serif;
+  z-index:1000;padding:20px;display:none;
+}
+#combat-overlay{width:680px;max-width:96vw;}
+#unit-table-overlay{width:720px;max-width:96vw;max-height:80vh;overflow-y:auto;z-index:1100;}
+
+.co-header{text-align:center;font-size:1.1rem;color:#c9a227;letter-spacing:2px;
+  margin-bottom:.45rem;padding-bottom:.45rem;border-bottom:1px solid rgba(201,162,39,.4);}
+.co-subheader{font-size:.78rem;color:#d4b878;opacity:.75;text-align:center;margin-bottom:.6rem;}
+.co-note{font-size:.74rem;color:#c9a227;font-style:italic;text-align:center;margin-bottom:.5rem;}
+.co-burg{font-size:.75rem;color:#cc6644;text-align:center;margin-bottom:.4rem;}
+
+.co-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:.7rem;}
+.co-side{background:rgba(0,0,0,.3);border-radius:5px;padding:.55rem .7rem;}
+.co-side-title{font-size:.8rem;font-weight:bold;margin-bottom:.4rem;
+  padding-bottom:.22rem;border-bottom:1px solid rgba(201,162,39,.25);}
+.co-unit-row{display:flex;align-items:center;gap:.4rem;font-size:.77rem;padding:.18rem 0;}
+.co-unit-row.wounded{opacity:.55;} .co-unit-row.dead{opacity:.28;text-decoration:line-through;}
+.co-roll{font-size:.7rem;padding:.08rem .3rem;border-radius:3px;margin-left:auto;font-weight:bold;}
+.co-roll.hit{background:rgba(50,150,50,.5);color:#88ee88;}
+.co-roll.miss{background:rgba(150,30,30,.4);color:#ee8888;}
+.co-hits{font-size:.8rem;font-weight:bold;margin-top:.3rem;padding-top:.22rem;
+  border-top:1px solid rgba(201,162,39,.2);}
+
+@keyframes coSpin{0%{transform:rotate(0) scale(1.3)}70%{transform:rotate(540deg) scale(1.1)}100%{transform:rotate(540deg) scale(1)}}
+.co-spinning{animation:coSpin .42s ease-out;}
+
+.co-actions{display:flex;gap:.55rem;justify-content:center;flex-wrap:wrap;margin-top:.85rem;}
+.co-btn{padding:.42rem 1.1rem;border:1px solid rgba(201,162,39,.5);background:rgba(15,10,4,.85);
+  color:#c9a227;font-family:inherit;font-size:.87rem;letter-spacing:.5px;
+  cursor:pointer;border-radius:5px;transition:all .18s;}
+.co-btn:hover:not(:disabled){background:#c9a227;color:#1a0c04;}
+.co-btn:disabled{opacity:.35;cursor:default;}
+.co-btn.primary{border-color:#c9a227;background:rgba(201,162,39,.12);}
+.co-btn.danger{border-color:rgba(200,60,60,.5);color:#cc6666;}
+.co-btn.danger:hover:not(:disabled){background:#cc3333;color:#fff;border-color:#cc3333;}
+
+/* Ansicht B */
+.co-pending{text-align:center;font-size:.87rem;color:#cc8844;margin-bottom:.55rem;font-weight:bold;}
+.co-dist-label{font-size:.79rem;color:#d4b878;text-align:center;margin-bottom:.45rem;}
+.co-unit-btns{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center;margin-bottom:.5rem;}
+.co-ubtn{padding:.32rem .65rem;border:1px solid rgba(201,162,39,.4);background:rgba(30,18,8,.7);
+  color:#d4b878;font-family:inherit;font-size:.78rem;cursor:pointer;
+  border-radius:4px;transition:all .15s;}
+.co-ubtn:hover:not(:disabled){border-color:#c9a227;color:#c9a227;}
+.co-ubtn:disabled{opacity:.35;cursor:default;}
+.co-ubtn.wounded{opacity:.62;border-color:rgba(200,100,50,.5);color:#cc8855;}
+.co-sim-note{font-size:.7rem;color:#cc9944;font-style:italic;text-align:center;opacity:.8;}
+
+/* Ansicht C */
+.co-res-box{background:rgba(0,0,0,.28);border-radius:5px;padding:.75rem .9rem;margin-bottom:.7rem;}
+.co-res-title{font-size:1rem;color:#c9a227;margin-bottom:.42rem;}
+.co-res-body{font-size:.79rem;line-height:1.9;color:#d4b878;}
+.co-garr-area{margin-top:.65rem;}
+.co-garr-label{font-size:.82rem;color:#d4b878;margin-bottom:.45rem;}
+
+/* Einheiten-Tabelle */
+.ut-title{font-size:1.05rem;color:#c9a227;letter-spacing:2px;text-align:center;
+  margin-bottom:.9rem;padding-bottom:.45rem;border-bottom:1px solid rgba(201,162,39,.4);}
+.ut-table{width:100%;border-collapse:collapse;font-size:.77rem;}
+.ut-table th{color:#c9a227;text-align:left;padding:.28rem .45rem;
+  border-bottom:1px solid rgba(201,162,39,.3);font-weight:normal;letter-spacing:.4px;}
+.ut-table td{padding:.24rem .45rem;border-bottom:1px solid rgba(201,162,39,.1);color:#d4b878;}
+.ut-table tr:hover td{background:rgba(201,162,39,.06);}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════
+     SETUP-BILDSCHIRM
+     ════════════════════════════════════════════════════════════ -->
+<div id="setup-screen">
+  <h1>⚔ IMPERIUM MEDIÆVI ⚔</h1>
+  <h2>Ein 4X-Strategiespiel · Mittelalter-Setting · Hotseat</h2>
+  <div class="hr-gold"></div>
+  <p>Anzahl der Spieler wählen:</p>
+  <div class="player-select" id="player-select-row"></div>
+  <button class="start-btn" onclick="startGame()">⚔ &nbsp;SPIEL BEGINNEN&nbsp; ⚔</button>
+  <div class="hr-gold"></div>
+  <div class="legend-row">
+    <div class="legend-item"><div class="legend-dot" style="background:#c9a227"></div>Zentrales Kaiserreich</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#1e3a1e;border:1px solid #336633"></div>Heimatkönigreich</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#0e1220;border:1px solid #182040"></div>Neutrale Provinz</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#1c1814;border:1px solid #3a2e22"></div>Gebirge</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     FRAKTIONSWAHL-SCREEN
+     ════════════════════════════════════════════════════════════ -->
+<div id="faction-screen">
+  <h2>⚔ FRAKTIONSWAHL ⚔</h2>
+  <div class="faction-prompt" id="faction-prompt"></div>
+  <div class="hr-gold"></div>
+  <div class="faction-grid" id="faction-grid"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SPIELBILDSCHIRM
+     ════════════════════════════════════════════════════════════ -->
+<div id="game-screen">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+
+    <!-- Oben-Links -->
+    <div id="hud-tl" class="hud-panel">
+      <div id="round-disp">Runde 1</div>
+      <div id="player-info-row">
+        <div id="player-badge-dot"></div>
+        <span id="player-name-disp">Spieler 1 ist am Zug</span>
+      </div>
+      <div id="player-chips"></div>
+    </div>
+
+    <!-- Oben-Rechts -->
+    <div id="hud-tr" class="hud-panel hud-row">
+      <button class="hud-btn" id="end-turn-btn" onclick="endTurn()">Zug beenden</button>
+      <button class="hud-btn zoom-btn" title="Einheitenübersicht" onclick="showUnitTable()">📜</button>
+      <button class="hud-btn zoom-btn" title="Reinzoomen"  onclick="zoomBy(.25)">＋</button>
+      <button class="hud-btn zoom-btn" title="Rauszoomen" onclick="zoomBy(-.25)">－</button>
+    </div>
+
+    <!-- Info-Panel Unten-Links -->
+    <div id="info-panel" class="hud-panel">
+      <div id="info-title"></div>
+      <div id="info-body"></div>
+      <div id="info-actions">
+        <button class="info-action-btn" disabled title="Folgeversion">⚔ Ausrücken</button>
+        <button class="info-action-btn" disabled title="Folgeversion">🛡 In Burg</button>
+      </div>
+    </div>
+
+    <!-- Minimap Unten-Rechts -->
+    <div id="minimap-wrap" class="hud-panel" style="padding:5px;">
+      <canvas id="minimap-canvas" width="160" height="128"></canvas>
+      <div id="minimap-label">WASD / Mausrad zum Navigieren</div>
+    </div>
+
+    <!-- Status-Leiste -->
+    <div id="status-bar">Bereit.</div>
+
+  </div><!-- /hud -->
+</div><!-- /game-screen -->
+
+<!-- ════════════════════════════════════════════════════════════
+     KAMPF-OVERLAY
+     ════════════════════════════════════════════════════════════ -->
+<div id="combat-overlay">
+  <div id="co-header" class="co-header"></div>
+  <div id="co-subheader" class="co-subheader"></div>
+  <div id="co-note" class="co-note" style="display:none"></div>
+  <div id="co-burg" class="co-burg" style="display:none"></div>
+
+  <!-- Ansicht A: Würfelphase -->
+  <div id="co-view-a">
+    <div class="co-cols">
+      <div class="co-side" id="co-atk"></div>
+      <div class="co-side" id="co-def"></div>
+    </div>
+    <div class="co-actions">
+      <button class="co-btn primary" id="co-roll-btn" onclick="onCombatRoll()">🎲 WÜRFELN</button>
+      <button class="co-btn danger" onclick="onCombatRetreat()">🏳 ABZUG</button>
+    </div>
+  </div>
+
+  <!-- Ansicht B: Schadensverteilung -->
+  <div id="co-view-b" style="display:none">
+    <div id="co-pending" class="co-pending"></div>
+    <div id="co-dist-label" class="co-dist-label"></div>
+    <div id="co-unit-btns" class="co-unit-btns"></div>
+    <div id="co-sim-note" class="co-sim-note" style="display:none">
+      ⚠️ Simultaneitäts-Regel: Auch gefallene Einheiten haben ihren Treffer bereits gezählt.
+    </div>
+  </div>
+
+  <!-- Ansicht C: Rundenende & Resolution -->
+  <div id="co-view-c" style="display:none">
+    <div class="co-res-box">
+      <div id="co-res-title" class="co-res-title"></div>
+      <div id="co-res-body" class="co-res-body"></div>
+    </div>
+    <div id="co-garr-area" class="co-garr-area" style="display:none">
+      <div class="co-garr-label">Wähle Einheit für die Garnison:</div>
+      <div id="co-garr-btns" class="co-unit-btns"></div>
+      <div class="co-actions">
+        <button class="co-btn primary" id="co-capture-btn" onclick="onCapture()" disabled>🏰 BURG BESETZEN</button>
+      </div>
+    </div>
+    <div id="co-res-actions" class="co-actions"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     EINHEITEN-TABELLE OVERLAY
+     ════════════════════════════════════════════════════════════ -->
+<div id="unit-table-overlay">
+  <div class="ut-title">📜 EINHEITENÜBERSICHT</div>
+  <table class="ut-table" id="ut-table"></table>
+  <div class="co-actions" style="margin-top:1rem">
+    <button class="co-btn" onclick="hideUnitTable()">✕ Schließen</button>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   KONSTANTEN
+   ══════════════════════════════════════════════════════════════ */
+const HEX_SIZE   = 118;        // Radius center→corner in Welt-Pixeln
+const ZOOM_MIN   = 0.22;
+const ZOOM_MAX   = 2.0;
+const PAN_SPEED  = 10;         // Pixel/Frame bei Tastatur-Pan
+
+const PLAYER_COLORS = ['#cc3333','#3370cc','#33aa55','#ccaa00','#9933cc','#cc6614'];
+const PLAYER_NAMES  = ['Spieler 1','Spieler 2','Spieler 3','Spieler 4','Spieler 5','Spieler 6'];
+
+// Axiale Nachbarrichtungen (pointy-top)
+const HEX_DIRS = [{q:1,r:0},{q:1,r:-1},{q:0,r:-1},{q:-1,r:0},{q:-1,r:1},{q:0,r:1}];
+
+// Heimat-Positionen: Ring-3-Ecken gleichmäßig alle 60°
+const HOME_POS = [{q:3,r:0},{q:0,r:3},{q:-3,r:3},{q:-3,r:0},{q:0,r:-3},{q:3,r:-3}];
+
+// Feldtypen
+const T = {CENTER:'center', HOME:'home', MOUNTAIN:'mountain', NEUTRAL:'neutral'};
+
+// Tile-Bilder (Base64 PNG, je ~1-3 KB)
+const TILE_B64 = {
+  normal: 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAABGBJREFUeJztm8tvG1UUh797/YwbZ5w6VEmoIkEgpRJFKlJB4n9BLBErVLFh1UqsuomisIkqsUH9X7pgAWKBUIoiREVEQA6Jk8bjx3guC3fsGXvG9jwYzzj+Vnl4NOfxO+fMPZPAggXXGhHm4mfff6SiMiQMn372Q2A/ZJSGpJFAkXvy6D4Ab27nEqGA46OOAPj6m598X+tbAZbzSSSIbb4CkGTnLfza6CsAgm7/61nIv1JZdf15GFumDsCTR/dRCCQdXzf0MjoI5+dnnr+zbOoqfyrw2QMkyucl44yOmoYBGZ9tfaqP9yKqAJGYzu/F8VFHmKZCSjHVVJiYzoGchKMHhCXK0rDTbneRspfXaUrBl543t4uRZf/8/IxKZTXyQLx115+NY0vAHsGkS3+Y46OOaOod6hcd9p4een7OUwGDuk8n+lWL+kUHKRQPP7/j+bkJJdCr+7RlH+CdD5ZVPtPFVOP7vGsA7NKPsu7j5v2PbyqAQiHj2RBHApCGx10/5HKSSqVAt2u6+ja2BCZJ//8aZVFy70FZNZsGmYyk3R4d444C2X18B0PlUWRTWffjOPy5IUxToeuGYyr0FbD7+D0AsqId6QNPUmi3u+i6AeCYCv0AmEpiCSLNjc+Lew/Krj4J6EnfVBJFho3t0tw5b+fH5/V+2e89PRwoQAozVkOS0kBFr/Z7Sb/1tjbX2bewq0AqBSG346lGCqEwlbw22Qf48JOBrxJgfXv52jhvYQVBdlV+1rYEJopGKje2l1Kd/TBB2NqRKtWvxqyFa5ggyFrtMtCFSZnjYbfOAlB7u3dZWytHY9EU3Lz9LgD//vlbbPd0o1a7RO5sxZ/Jf/6+AnqBMHKbBFVhGGq1Sw72T8jGfmfg/K9DwHtPFycCUDtbq3zx5XqsZTCc9bjvfbB/gouXZ4iqVqSq9UZh3EGYBXbnlwpZIavaElzDw0BVKwq9ZTh3ggf7JzNpSHFhzz7AUiE7CECj2bk2KqhqRXFabwKvD0NnF030lsGLl2dzq4Ja7ZLvvv3dkX29ZfRq3/pmY+0G5VJ+7hqiXforJSkuGmbfZwmgtwzeqCxRLuXnthRyQmdNy4uLhkk20/MZbFvh1ZWioxQefvXrXJSClf1f/mgiMCkVJIZt6+/ItiWL18zkASlK7NJfLuXEq0aHUkHSaA0WwI4xaHOe27eWU1EK05xKq1pRvGp0yGaEw3nweDe4uXaDUjEHJP/ZwOs47Nb1je7o7sc1AMul/ppMQPKDMIy97ldKsj/z3Zh4Gjyt6+K03lSwHqmRcWA98Ni7/jCuCrBkc3J6hRW9tEwFt8ddY8y7Xj+NTgHEvT3yg1vXH5psI/hZiqZiKoCz649zHgL8ufykUrCPpTgXp+7Sn7zx9xuAiSqwj6U4/07Ywn7Sm4ZA7wWS1hC9TnrTECQAApITBD8z342gb4YS1xCrWnHkpDcNYRzpj8VZYjW+qlYUjabhy3kIn8mkvFhd/N/gggULAvEfX1kLwlviYssAAAAASUVORK5CYII=',
+  see:    'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAABL1JREFUeJztWz+M21Qc/t6L889311ySKwJanZiubBwLA2wFAUsXBgQrQkJiKurCRCUmJHRcJ6RbkOgCuoEFCUEqJAZURrp06G09gdQlFyXXi53E9mNwn/PiOI7fsx3bIp90ulxiJ7/v9+d7v997OWCNNf7XIHFufv6nf1hShsTBk/euKvOgSRpSRGgqN339xasAgDuJmqIObs/nX/4tfa90BvAPyyNUbJNyQNbkm63W0mtkbZRyAIHtPb6z//PKBbB3dhb4fBxbIqun61kHFDa+2f81NnkezUWkVHDzwQ1iM6BEouuBpAhSMMTjngZxjqEF6JKMImWAG30GgCilm1i7aRAXcfPBDeI4DJSSSFmwVAOmokJmNEAGvbMz7ydtjMc2KHXjGkUQpUTwcP+XXHR+Yfj2NTkbQx0gejAL1VcFt9U0Jvjsk2uh1y50wLTuiwnjYoT+YAJKWKgTlpSAW/dh0Y/SnGSBozc6rFKy4bBwnQ90gJj6y+p+FcIWhCiO//6tPxgAVKulhYI454Cs292oiOr4cplie7sK27YCuYWWQJGEbxHuXr/HTNNCqUQxHs8v4zMFcnD7GixWAYO2EvJpdoV+fPznu8RxGAzDwuHRI+95LwMObr8MANDIWLnhCYNYs81WC81Wy2uOViGk47ENw7AAYGZV8BzgMAqeEGk0PJyoSDzotbRw9/q9QE4EcFPfYRQMpdBJjxtfZHz425te2R8ePZpmACVO6I2cfNqRWjWIW/tu0L9+5ffA6AdFPo/ZENUmMQs0xgBCCPxt77IRNg/kxawEMPc4Cohb/yUc7HcKuearZiLPAgqgsOQB9Uz84R233KnNKokaVDSQvBxvZYHz4076R2N5XzLp+XEn1Q/Iw2oRBnrx40dQcULeIxsVdG+3KX1T3rvCKDadH3dw5f4tuYMRf5PBf+etK5SxhQBge7tN/Pv6Abbef1v5Q/PmhDDw6J+c9kDajRrajToDkIgTgHwLn0i+XtWI1m7UgWeZEPfNkyLun0PSyK52o0a6fRNEEMFEskAFftESyfoHHv/rMhCj327UyNC0piI4NCdEr5Uz6QrDCPkFF4hfajz69armdoK9gQljZOHktIcr928p9QWrhMpB6/lxBy/99SlOTnsAgHpVgzGy3C0x/scLOxvY0iuZlUJaEFP/kk7JYOh4nCkAGCMLl7fr2NIrGJqTWN8dVEXaDVWZGNhpVMhg6EAruZwB4Vxgb7eJ3sCEwxi6fZMBwMYH3xU+C8ToX25o5MJ0MBxN9z9nos3T4hkSaZCyhEh+Uy+Tp8MJ9CqdccDMOCyQx9XnNjMphTTQbtTI0+EEWonMkAcWnA2+uLMBvVYGgEKsCkEIUn3Lnl/lAx2wqXvbZAQonhN46j98bOKSTkm3by68dumOULdvEO7FoqHdqM2pvh+BDuCEn3QvwL23bOMkL/sCovABPPUXXy8jdIkujXEHnKD7g1Tft7LNQWZTNNFVIe50F3a/qPph5AGFr8ur7iGmjeDUXz7byTog970Bn/SiQoWQtBaEzftJgK/5Dx+b3py/LPU5VCOam1khbNKLAtWTodyVQpQ1PwhxiHhZkCX8W1wy5IH4kczLwer6/wbXWGMNJfwHWaaHUM2+dL0AAAAASUVORK5CYII=',
+  sumpf:  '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',
+  berge:  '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',
+};
+const TILES = { normal:null, see:null, sumpf:null, berge:null };
+
+/* ── Einheiten-Statistiken ──────────────────────────────────── */
+const UNIT_STATS = {
+  vasall:        { cost:1, strength:9, move:1, resist:false,
+                   ranged:false,     garrisonable:true  },
+  bogenschuetze: { cost:2, strength:8, move:1, resist:false,
+                   ranged:true,      garrisonable:true  },
+  ritter:        { cost:3, strength:7, move:1, resist:true,
+                   ranged:false,     garrisonable:true  },
+  leichte_kav:   { cost:3, strength:8, move:2, resist:false,
+                   ranged:false,     garrisonable:false },
+  schwere_kav:   { cost:5, strength:6, move:1, resist:true,
+                   ranged:false,     garrisonable:false },
+  tribok:        { cost:4, strength:5, move:1, resist:false,
+                   ranged:'siege',   garrisonable:false,
+                   siegeReduction:2 },
+};
+
+/* ── Fraktionen ─────────────────────────────────────────────── */
+const FACTIONS = {
+  koenigreich_eisental: {
+    name:   'Königreich Eisental',
+    flavor: 'Disziplinierte Schlachtreihen, unerschütterlich im Angriff',
+    general: {
+      name:'Feldmarschall', cost:8, strength:6, move:1, ranged:false,
+      resist:true,
+      ability:{
+        id:'kampfbonus_alle',
+        description:'Alle eigenen Einheiten auf ALLEN Feldern erhalten +1 auf ihre Kampfstärke solange der General lebt.'
+      }
+    }
+  },
+  reitervolk_der_steppe: {
+    name:   'Reitervolk der Steppe',
+    flavor: 'Blitzschnelle Reiter, ungreifbar und tödlich',
+    general: {
+      name:'Khagan', cost:7, strength:7, move:2, ranged:false,
+      resist:true,
+      ability:{
+        id:'kav_fernkampf',
+        description:'Alle eigenen Kavallerie auf demselben Feld wie der General erhalten einmalig Fernkampf pro Kampf. Danach erschöpft.'
+      }
+    }
+  },
+  ordensstaat_des_nordens: {
+    name:   'Ordensstaat des Nordens',
+    flavor: 'Heilige Krieger, die im Tod noch standhalten',
+    general: {
+      name:'Großmeister', cost:9, strength:6, move:1, ranged:false,
+      resist:true,
+      ability:{
+        id:'reroll_einmal',
+        description:'Einmal pro Kampfrunde darf der Spieler einen eigenen Würfelwurf wiederholen. Nur auf dem Feld des Generals.'
+      }
+    }
+  },
+  seefahrernation_valdris: {
+    name:   'Seefahrernation Valdris',
+    flavor: 'Händler und Söldner, Gold kauft jeden Sieg',
+    general: {
+      name:'Admiralsfürst', cost:6, strength:7, move:1, ranged:true,
+      resist:true,
+      ability:{
+        id:'soeldner_rekrutierung',
+        description:'Einmal pro Runde darf der Spieler eine Einheit sofort auf dem Feld des Generals rekrutieren ohne Rekrutierungsphase.'
+      }
+    }
+  },
+  bergfestung_grimstone: {
+    name:   'Bergfestung Grimstone',
+    flavor: 'Unbezwingbare Burgen, der Feind blutet sich leer',
+    general: {
+      name:'Burgherr', cost:7, strength:6, move:1, ranged:false,
+      resist:true,
+      ability:{
+        id:'burg_bonus_plus',
+        description:'Alle eigenen Burgen erhalten +1 auf den Verteidigungsbonus solange der General lebt. Gilt auf dem gesamten Spielfeld.'
+      }
+    }
+  },
+  waldlaeufer_von_mirevald: {
+    name:   'Waldläufer von Mirevald',
+    flavor: 'Meister des Hinterhalts, der erste Schlag entscheidet',
+    general: {
+      name:'Waldkönig', cost:7, strength:6, move:1, ranged:true,
+      resist:true,
+      ability:{
+        id:'fernkampf_doppelschuss',
+        description:'Alle eigenen Bogenschützen auf dem Feld des Generals dürfen in der Fernkampf-Phase zweimal würfeln. Danach erschöpft.'
+      }
+    }
+  },
+};
+const FACTION_KEYS = Object.keys(FACTIONS);
+
+// Mittelalterliche Burgnamen
+const CASTLE_NAMES = [
+  'Caerwyn','Dornfeld','Eisenbach','Greyvault','Thornwall',
+  'Ashbridge','Coldmere','Ravensgate','Stonehold','Mirewood',
+  'Duncastle','Ironfell','Blackthorn','Silverkeep','Mossgate',
+  'Hawkridge','Cindervale','Wulfheim','Steelford','Grimhaven',
+  'Oakhurst','Brackenmoor','Frostwall','Emberkeep','Sablecrest',
+  'Valorheim','Stonegard','Ironmere','Dunmoor','Ashveil'
+];
+
+/* ══════════════════════════════════════════════════════════════
+   SPIELZUSTAND
+   ══════════════════════════════════════════════════════════════ */
+// HexObj: { q, r, type, ring, terrain, castles, castleName, owner(null|int),
+//           fieldUnits:{playerIdx:count}, garrison:{playerIdx:count},
+//           besieged:bool }
+// terrain: "normal" | "see" | "sumpf" | "berge"
+// PlayerObj: { idx, name, color, faction, gold, influence, generalAlive }
+const G = {
+  numPlayers: 6,
+  round:      1,
+  current:    0,          // aktiver Spieler
+  hexMap:     {},         // key(q,r) → HexObj
+  units:      [],         // Unit-Objekte (Würfel-/Kampfsystem)
+  players:    [],         // PlayerObj pro Spieler
+  selected:   null,       // {q,r} des ausgewählten Felds mit Feldheer
+  movableSet: null,       // Set<key> erreichbarer Felder
+  moved:      false,      // Spieler hat diesen Zug schon gezogen
+  hoveredHex: null,       // {q,r}
+  clickedHex: null,       // {q,r} für Info-Panel
+};
+
+/* ══════════════════════════════════════════════════════════════
+   KAMERA
+   ══════════════════════════════════════════════════════════════ */
+const CAM = { x:0, y:0, scale:0.65 };
+
+/* ══════════════════════════════════════════════════════════════
+   EINGABE-ZUSTAND
+   ══════════════════════════════════════════════════════════════ */
+const INPUT = {
+  mouseDown:  false,
+  dragStartX: 0, dragStartY: 0,
+  camStartX:  0, camStartY:  0,
+  isDragging: false,
+  keys:       {},
+};
+
+/* ══════════════════════════════════════════════════════════════
+   HEX-MATHEMATIK
+   ══════════════════════════════════════════════════════════════ */
+function key(q,r){ return `${q},${r}`; }
+
+function hexDist(a,b){
+  return (Math.abs(a.q-b.q)+Math.abs(a.q+a.r-b.q-b.r)+Math.abs(a.r-b.r))/2;
+}
+
+function hexNeighbors(q,r){
+  return HEX_DIRS.map(d=>({q:q+d.q,r:r+d.r}));
+}
+
+// Welt-Pixel aus axialen Koordinaten (pointy-top)
+function hexToPixel(q,r){
+  return {
+    x: HEX_SIZE*(Math.sqrt(3)*q + Math.sqrt(3)/2*r),
+    y: HEX_SIZE*(3/2*r)
+  };
+}
+
+// Axiale Koordinaten aus Welt-Pixeln
+function pixelToHex(wx,wy){
+  const fq = (wx*Math.sqrt(3)/3 - wy/3)/HEX_SIZE;
+  const fr = (wy*2/3)/HEX_SIZE;
+  return hexRound(fq,fr);
+}
+
+function hexRound(fq,fr){
+  const fs=-fq-fr;
+  let q=Math.round(fq),r=Math.round(fr),s=Math.round(fs);
+  const dq=Math.abs(q-fq),dr=Math.abs(r-fr),ds=Math.abs(s-fs);
+  if(dq>dr&&dq>ds) q=-r-s; else if(dr>ds) r=-q-s;
+  return {q,r};
+}
+
+// Koordinaten-Umrechnung Kamera
+function screenToWorld(sx,sy){ return {x:(sx-CAM.x)/CAM.scale, y:(sy-CAM.y)/CAM.scale}; }
+function worldToScreen(wx,wy){ return {x:wx*CAM.scale+CAM.x,   y:wy*CAM.scale+CAM.y}; }
+
+/* ══════════════════════════════════════════════════════════════
+   KARTENGENERIERUNG
+   ══════════════════════════════════════════════════════════════ */
+function buildMap(){
+  G.hexMap = {};
+  const homeSet = new Set(HOME_POS.slice(0,G.numPlayers).map(h=>key(h.q,h.r)));
+  const byRing  = {0:[],1:[],2:[],3:[]};
+
+  for(let q=-3;q<=3;q++){
+    for(let r=-3;r<=3;r++){
+      const dist = hexDist({q,r},{q:0,r:0});
+      if(dist>3) continue;
+      const k = key(q,r);
+      let type = T.NEUTRAL;
+      if(dist===0)         type = T.CENTER;
+      else if(homeSet.has(k)) type = T.HOME;
+      G.hexMap[k]={q,r,type,ring:dist,terrain:'normal',castles:0,castleName:null,owner:null,fieldUnits:{},garrison:{},besieged:false};
+      byRing[Math.min(dist,3)].push(k);
+    }
+  }
+
+  // Gelände bestimmen (vor Burgenverteilung, damit See/Berge keine Burgen bekommen)
+  assignTerrain();
+
+  // Burgen verteilen
+  assignCastles(byRing,homeSet);
+}
+
+function assignTerrain(){
+  // Feste Geländeverteilung: erzeugt natürliche Barrieren und Engpässe
+  // Ring 2 – See (zwei 2er-Cluster + 1 Einzel)
+  const SEE   = ['1,-2','2,-2','2,-1','-1,2','-2,2'];
+  // Ring 2 – Sumpf (taktische Bremsen)
+  const SUMPF = ['0,-2','-1,-1','-2,1','0,2','1,1'];
+  // Ring 1+2 – Berge (3er-Kette + 2er-Paar)
+  const BERGE = ['0,-1','-1,0','-2,0','1,0','2,0'];
+
+  SEE.forEach(k => {
+    const h = G.hexMap[k];
+    if(h && h.type === T.NEUTRAL){ h.terrain = 'see'; h.castles = 0; h.castleName = null; }
+  });
+  SUMPF.forEach(k => {
+    const h = G.hexMap[k];
+    if(h && h.type === T.NEUTRAL) h.terrain = 'sumpf';
+  });
+  BERGE.forEach(k => {
+    const h = G.hexMap[k];
+    if(h && h.type === T.NEUTRAL){ h.terrain = 'berge'; h.castles = 0; h.castleName = null; }
+  });
+}
+
+function assignCastles(byRing,homeSet){
+  const pool=[...CASTLE_NAMES]; shuffle(pool); let ni=0;
+  const name=()=>pool[ni++]||'Festung';
+
+  // Zentrum: kaiserliche Burg
+  G.hexMap[key(0,0)].castles=1;
+  G.hexMap[key(0,0)].castleName='Das Kaiserreich';
+
+  // Heimatfelder: je 1 Burg
+  HOME_POS.slice(0,G.numPlayers).forEach(({q,r})=>{
+    const h=G.hexMap[key(q,r)]; if(h){h.castles=1;h.castleName=name();}
+  });
+
+  // Ring 1: 2 Felder mit 1 Burg (keine See/Berge)
+  const r1=[...byRing[1]].filter(k=>G.hexMap[k].terrain==='normal'||G.hexMap[k].terrain==='sumpf');
+  shuffle(r1);
+  r1.slice(0,2).forEach(k=>{G.hexMap[k].castles=1;G.hexMap[k].castleName=name();});
+
+  // Ring 2: 5×1-Burg, 2×2-Burgen, 1×3-Burgen (keine See/Berge)
+  const r2=byRing[2].filter(k=>G.hexMap[k].terrain!=='see'&&G.hexMap[k].terrain!=='berge'); shuffle(r2);
+  let i=0;
+  r2.slice(i,i+=Math.min(5,r2.length-i)).forEach(k=>{G.hexMap[k].castles=1;G.hexMap[k].castleName=name();});
+  r2.slice(i,i+=Math.min(2,r2.length-i)).forEach(k=>{G.hexMap[k].castles=2;G.hexMap[k].castleName=name();});
+  if(r2[i]){G.hexMap[r2[i]].castles=3;G.hexMap[r2[i]].castleName=name();}
+
+  // Ring 3 nicht-Heimat: 2×1-Burg, 1×2-Burgen
+  const r3nh=byRing[3].filter(k=>G.hexMap[k].type===T.NEUTRAL); shuffle(r3nh);
+  i=0;
+  r3nh.slice(i,i+=Math.min(2,r3nh.length-i)).forEach(k=>{G.hexMap[k].castles=1;G.hexMap[k].castleName=name();});
+  if(r3nh[i]){G.hexMap[r3nh[i]].castles=2;G.hexMap[r3nh[i]].castleName=name();}
+}
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   GELÄNDE-SYSTEM
+   ══════════════════════════════════════════════════════════════ */
+const TERRAIN_LABELS = {
+  normal: 'Normalgelände – freie Bewegung',
+  see:    '💧 See – unpassierbar (außer Seefahrer)',
+  sumpf:  '🌿 Sumpf – Bewegung endet beim Betreten',
+  berge:  '⛰️ Berge – unpassierbar (außer Gebirgstruppen)',
+};
+
+// Prüft ob eine Einheit des Spielers das Feld betreten kann
+function isPassable(hex, playerIdx){
+  if(!hex) return false;
+  const ability = getGeneralAbilityId(playerIdx);
+  if(hex.terrain === 'see')   return ability === 'see_passierbar';
+  if(hex.terrain === 'berge') return ability === 'berge_passierbar';
+  return true; // normal + sumpf immer betretbar
+}
+
+// Sumpf verbraucht alle restliche Bewegung
+function getMovementCost(hex){
+  return hex.terrain === 'sumpf' ? Infinity : 1;
+}
+
+// Maximale Bewegungsreichweite der Einheiten auf dem gewählten Feld
+function getMaxMoveAtHex(q, r, playerIdx){
+  const loc   = unitLocKey(q, r);
+  const units = G.units.filter(u =>
+    u.owner === `player_${playerIdx}` &&
+    u.location === loc &&
+    !u.inGarrison &&
+    u.status !== 'dead'
+  );
+  if(!units.length) return 1;
+  return Math.max(...units.map(u => u.move || 1));
+}
+
+// Tile-Images laden (asynchron, Callback wenn fertig)
+function loadTerrainTiles(onReady){
+  let loaded = 0;
+  const keys = Object.keys(TILE_B64);
+  keys.forEach(k => {
+    const img = new Image();
+    img.onload  = () => { if(++loaded === keys.length) onReady(); };
+    img.onerror = () => { if(++loaded === keys.length) onReady(); };
+    img.src = 'data:image/png;base64,' + TILE_B64[k];
+    TILES[k] = img;
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EINHEITEN-VERWALTUNG
+   ══════════════════════════════════════════════════════════════ */
+function placeStartUnits(){
+  for(let i=0;i<G.numPlayers;i++){
+    const {q,r}=HOME_POS[i];
+    const h=G.hexMap[key(q,r)]; if(!h) continue;
+    // 4 Feldeinheiten (2× Vasall, 1× Bogenschütze, 1× Leichte Kav) + 1 General
+    h.fieldUnits[i]=5;
+    // 2 Garnison-Einheiten (1× Ritter, 1× Bogenschütze)
+    h.garrison[i]=2;
+    h.owner=i;
+  }
+}
+
+function fieldCount(q,r,player){ const h=G.hexMap[key(q,r)]; return h?( h.fieldUnits[player]||0):0; }
+function hasField(q,r,player){ return fieldCount(q,r,player)>0; }
+function anyField(q,r){ const h=G.hexMap[key(q,r)]; return h&&Object.values(h.fieldUnits).some(c=>c>0); }
+
+/* ══════════════════════════════════════════════════════════════
+   EINHEITEN-OBJEKTE (Unit Records)
+   ══════════════════════════════════════════════════════════════ */
+let _unitIdCounter = 0;
+function newUnitId(){ return `unit_${String(++_unitIdCounter).padStart(3,'0')}`; }
+function unitLocKey(q,r){ return `hex_q${q}_r${r}`; }
+
+function makeUnit(type, ownerIdx, q, r, inGarrison = false){
+  const stats = UNIT_STATS[type] || {};
+  return {
+    id:         newUnitId(),
+    type:       type,
+    owner:      `player_${ownerIdx}`,
+    location:   unitLocKey(q,r),
+    inGarrison: inGarrison,
+    status:     'healthy',
+    exhausted:  false,
+    strength:   stats.strength  ?? 9,
+    resist:     stats.resist    ? 1 : 0,
+    move:       stats.move      ?? 1,
+    ranged:     stats.ranged    ?? false,
+  };
+}
+
+function makeGeneralUnit(ownerIdx, q, r){
+  const faction  = FACTIONS[G.players[ownerIdx]?.faction];
+  const gStats   = faction?.general ?? { strength:6, move:1, ranged:false };
+  return {
+    id:         newUnitId(),
+    type:       'general',
+    owner:      `player_${ownerIdx}`,
+    location:   unitLocKey(q,r),
+    inGarrison: false,
+    status:     'healthy',
+    exhausted:  false,
+    strength:   gStats.strength,
+    resist:     1,
+    move:       gStats.move,
+    ranged:     gStats.ranged,
+  };
+}
+
+function initUnitObjects(){
+  G.units = [];
+  _unitIdCounter = 0;
+  for(let i=0; i<G.numPlayers; i++){
+    const {q,r} = HOME_POS[i];
+    if(!G.hexMap[key(q,r)]) continue;
+    // Feldheer: 2× Vasall, 1× Bogenschütze, 1× Leichte Kavallerie
+    G.units.push(makeUnit('vasall',        i, q, r, false));
+    G.units.push(makeUnit('vasall',        i, q, r, false));
+    G.units.push(makeUnit('bogenschuetze', i, q, r, false));
+    G.units.push(makeUnit('leichte_kav',   i, q, r, false));
+    // Garnison: 1× Ritter, 1× Bogenschütze
+    G.units.push(makeUnit('ritter',        i, q, r, true));
+    G.units.push(makeUnit('bogenschuetze', i, q, r, true));
+    // General (Fraktion bestimmt Stats)
+    G.units.push(makeGeneralUnit(i, q, r));
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   WÜRFEL- & KAMPFSYSTEM
+   ══════════════════════════════════════════════════════════════ */
+
+// W10: 1–10 (Zufallswert 0 zählt als 10)
+function rollD10(){
+  const r = Math.floor(Math.random() * 10);
+  return r === 0 ? 10 : r;
+}
+
+// Einzelwurf für eine Einheit
+// generalBonus: +1 wenn General der Fraktion "kampfbonus_alle" aktiv
+function rollHit(unit, generalBonus = 0){
+  const roll = rollD10();
+  const effectiveStrength = unit.strength - generalBonus;
+  const hit = roll >= effectiveStrength;
+  return { roll, effectiveStrength, hit };
+}
+
+// Alle Einheiten einer Seite gleichzeitig würfeln
+function rollAllUnits(units, generalBonus = 0){
+  return units.map(unit => ({
+    unitId:     unit.id,
+    ...rollHit(unit, generalBonus),
+    rerollUsed: false,
+  }));
+}
+
+// Treffer auf eine Einheit anwenden (Simultaneitäts-sicher: gibt neues Objekt zurück)
+function applyHit(unit){
+  if(unit.resist && unit.status === 'healthy'){
+    return { ...unit, status: 'wounded' };
+  }
+  return { ...unit, status: 'dead' };
+}
+
+// Vollständige Kampfrunden-Auflösung mit Simultaneitäts-Regel:
+// 1. Alle Angreiferwürfe auf einmal sammeln
+// 2. Danach erst Schaden auf Verteidiger verteilen
+// Gibt { rollResults, updatedDefenders } zurück
+function resolveCombatRound(attackerUnits, defenderUnits, generalBonus = 0){
+  const rollResults = rollAllUnits(attackerUnits, generalBonus);
+  const hits = rollResults.filter(r => r.hit).length;
+
+  let defenders = [...defenderUnits];
+  for(let i=0; i<hits; i++){
+    const idx = defenders.findIndex(u => u.status !== 'dead');
+    if(idx === -1) break;
+    defenders[idx] = applyHit(defenders[idx]);
+  }
+
+  return { rollResults, updatedDefenders: defenders };
+}
+
+// Tote aus G.units entfernen (nach vollständiger Kampfauflösung aufrufen)
+function pruneDeadUnits(){
+  G.units = G.units.filter(u => u.status !== 'dead');
+}
+
+// Fraktionsfähigkeit auf Kampfkontext anwenden
+// context: { units, rolls, burgBonus, currentPlayer, allPlayers, generalBonus }
+function applyFactionAbility(abilityId, context){
+  switch(abilityId){
+    case 'kampfbonus_alle':
+      context.generalBonus = (context.generalBonus || 0) + 1;
+      break;
+    case 'burg_bonus_plus':
+      context.burgBonus = (context.burgBonus || 0) + 1;
+      break;
+    // kav_fernkampf, reroll_einmal, soeldner_rekrutierung,
+    // fernkampf_doppelschuss: werden in Paket 3 (Kampf-UI) verdrahtet
+  }
+  return context;
+}
+
+// Gibt den aktiven Fähigkeits-ID des Generals eines Spielers zurück (oder null)
+function getGeneralAbilityId(playerIdx){
+  const faction = FACTIONS[G.players[playerIdx]?.faction];
+  const generalAlive = G.units.some(
+    u => u.type === 'general' && u.owner === `player_${playerIdx}` && u.status !== 'dead'
+  );
+  return generalAlive ? (faction?.general?.ability?.id ?? null) : null;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   KAMPF-STATE-MACHINE
+   ══════════════════════════════════════════════════════════════ */
+
+const COMBAT_STATES = {
+  IDLE:              'idle',
+  FERNKAMPF:         'fernkampf',
+  FELDSCHLACHT:      'feldschlacht',
+  BELAGERUNG:        'belagerung',
+  SCHADEN_VERTEILEN: 'schaden_verteilen',
+  RESOLUTION:        'resolution',
+};
+
+let combatState = {
+  phase:               COMBAT_STATES.IDLE,
+  attacker:            null,   // playerIdx
+  defender:            null,   // playerIdx
+  attackerUnitIds:     [],
+  defenderFieldIds:    [],
+  defenderGarrisonIds: [],
+  hexQ:                null,
+  hexR:                null,
+  prevHexQ:            null,   // Rückzugsfeld
+  prevHexR:            null,
+  round:               0,
+  lastRolls:           null,   // { attackerRolls, defenderRolls }
+  pendingHits:         null,   // { attackerHits, defenderHits }
+  fernkampfDone:       false,
+  siegeFernkampfDone:  false,
+  burgBonus:           0,      // effektiver Burgbonus (nach Tribok-Reduktion)
+};
+
+/* ── Kampf-Hilfsfunktionen ───────────────────────────────────── */
+
+function getLiveUnits(ids){
+  return ids
+    .map(id => G.units.find(u => u.id === id))
+    .filter(u => u && u.status !== 'dead');
+}
+
+function getUnitsAtHex(q, r, playerIdx, inGarrison){
+  const loc = unitLocKey(q, r);
+  return G.units.filter(u =>
+    u.owner      === `player_${playerIdx}` &&
+    u.location   === loc &&
+    u.inGarrison === inGarrison &&
+    u.status     !== 'dead'
+  );
+}
+
+function updateUnitInG(updatedUnit){
+  const idx = G.units.findIndex(u => u.id === updatedUnit.id);
+  if(idx !== -1) G.units[idx] = updatedUnit;
+}
+
+// N Treffer auf Einheitenliste verteilen (FIFO, erstes lebendes Ziel)
+function applyHitsToUnits(units, hits){
+  let result = [...units];
+  for(let i = 0; i < hits; i++){
+    const idx = result.findIndex(u => u.status !== 'dead');
+    if(idx === -1) break;
+    result[idx] = applyHit(result[idx]);
+  }
+  return result;
+}
+
+// Würfeln mit Burgbonus-Malus (effectiveStrength = strength - genBonus + burgBonus)
+function rollAllUnitsWithBurg(units, generalBonus = 0, burgBonus = 0){
+  return units.map(unit => {
+    const roll = rollD10();
+    const effectiveStrength = unit.strength - generalBonus + burgBonus;
+    const hit = roll >= effectiveStrength;
+    return { unitId: unit.id, roll, effectiveStrength, hit, rerollUsed: false };
+  });
+}
+
+// Reroll für Fähigkeit "reroll_einmal" – UI ruft diese Funktion nach Würfeln auf
+function applyReroll(rollResults, rollIdx, generalBonus = 0){
+  const target = rollResults[rollIdx];
+  if(!target || target.rerollUsed) return rollResults;
+  const unit = G.units.find(u => u.id === target.unitId);
+  if(!unit) return rollResults;
+  const newResult = rollHit(unit, generalBonus);
+  const updated = [...rollResults];
+  updated[rollIdx] = { ...newResult, unitId: target.unitId, rerollUsed: true };
+  return updated;
+}
+
+// Burgbonus berechnen (vor Tribok-Reduktion)
+function calcBaseBurgBonus(q, r, defenderIdx){
+  const h = G.hexMap[key(q, r)];
+  if(!h || h.castles === 0) return 0;
+  let bonus = h.castles;
+  if(getGeneralAbilityId(defenderIdx) === 'burg_bonus_plus') bonus += 1;
+  return bonus;
+}
+
+// Ersten feindlichen Spieler auf einem Feld finden
+function getDefenderAtHex(q, r, attackerIdx){
+  const h = G.hexMap[key(q, r)];
+  if(!h) return null;
+  for(const [p,c] of Object.entries(h.fieldUnits)){
+    if(Number(p) !== attackerIdx && c > 0) return Number(p);
+  }
+  for(const [p,c] of Object.entries(h.garrison)){
+    if(Number(p) !== attackerIdx && c > 0) return Number(p);
+  }
+  return null;
+}
+
+/* ── Kampf initiieren ────────────────────────────────────────── */
+
+function initCombat(attackerIdx, defenderIdx, toQ, toR, fromQ, fromR){
+  const atkUnits = getUnitsAtHex(toQ, toR, attackerIdx, false);
+  const defField = getUnitsAtHex(toQ, toR, defenderIdx, false);
+  const defGarr  = getUnitsAtHex(toQ, toR, defenderIdx, true);
+
+  combatState = {
+    phase:               COMBAT_STATES.FERNKAMPF,
+    attacker:            attackerIdx,
+    defender:            defenderIdx,
+    attackerUnitIds:     atkUnits.map(u => u.id),
+    defenderFieldIds:    defField.map(u => u.id),
+    defenderGarrisonIds: defGarr.map(u => u.id),
+    hexQ:                toQ,
+    hexR:                toR,
+    prevHexQ:            fromQ,
+    prevHexR:            fromR,
+    round:               0,
+    lastRolls:           null,
+    pendingHits:         null,
+    fernkampfDone:       false,
+    siegeFernkampfDone:  false,
+    burgBonus:           calcBaseBurgBonus(toQ, toR, defenderIdx),
+  };
+
+  const hex = G.hexMap[key(toQ, toR)];
+  if(hex) hex.besieged = false;
+
+  return combatState;
+}
+
+/* ── Phase 0: Fernkampf ──────────────────────────────────────── */
+
+// Führt Fernkampf-Phase aus: Bogenschützen + Tribok-Effekt gleichzeitig
+// Gibt { atkRangedRolls, defRangedRolls, tribokReduction, attackerSurvives } zurück
+function executeFernkampf(){
+  if(combatState.fernkampfDone) return null;
+  const cs = combatState;
+
+  let atkUnits  = getLiveUnits(cs.attackerUnitIds);
+  let garrUnits = getLiveUnits(cs.defenderGarrisonIds);
+  let defField  = getLiveUnits(cs.defenderFieldIds);
+
+  // Ranged-Einheiten ermitteln
+  let atkRanged = atkUnits.filter(u => u.ranged === true && !u.exhausted);
+  const defRanged = garrUnits.filter(u => u.ranged === true && !u.exhausted);
+
+  // kav_fernkampf: Kavallerie auf General-Feld erhält einmaligen Fernkampf
+  const atkGeneral   = atkUnits.find(u => u.type === 'general');
+  const atkAbilityId = getGeneralAbilityId(cs.attacker);
+  let kavFernkampfUnits = [];
+  if(atkAbilityId === 'kav_fernkampf' && atkGeneral){
+    kavFernkampfUnits = atkUnits.filter(u =>
+      (u.type === 'leichte_kav' || u.type === 'schwere_kav') &&
+      u.location === atkGeneral.location &&
+      !u.exhausted
+    );
+    atkRanged = [...atkRanged, ...kavFernkampfUnits];
+  }
+
+  // Tribok: burgBonus reduzieren (kein Würfelwurf)
+  let tribokReduction = 0;
+  atkUnits.filter(u => u.ranged === 'siege').forEach(t => {
+    tribokReduction += (UNIT_STATS[t.type] || {}).siegeReduction ?? 2;
+  });
+  cs.burgBonus = Math.max(0, cs.burgBonus - tribokReduction);
+
+  const atkGenBonus = atkAbilityId === 'kampfbonus_alle' ? 1 : 0;
+
+  // Gleichzeitig würfeln (Simultaneitäts-Regel)
+  let atkRangedRolls = rollAllUnits(atkRanged, atkGenBonus);
+  const defRangedRolls = rollAllUnits(defRanged, 0);
+
+  // fernkampf_doppelschuss: Bogenschützen auf General-Feld würfeln doppelt
+  if(atkAbilityId === 'fernkampf_doppelschuss' && atkGeneral){
+    const bsOnGenHex = atkRanged.filter(u =>
+      u.type === 'bogenschuetze' && u.location === atkGeneral.location
+    );
+    atkRangedRolls = [...atkRangedRolls, ...rollAllUnits(bsOnGenHex, atkGenBonus)];
+  }
+
+  const atkHits = atkRangedRolls.filter(r => r.hit).length;
+  const defHits = defRangedRolls.filter(r => r.hit).length;
+
+  // Schaden NACH allen Würfen verteilen (Simultaneitäts-Regel)
+  const allDefLive = [...defField, ...garrUnits];
+  const updatedAtk = applyHitsToUnits([...atkUnits],  defHits);
+  const updatedDef = applyHitsToUnits([...allDefLive], atkHits);
+
+  updatedAtk.forEach(updateUnitInG);
+  updatedDef.forEach(updateUnitInG);
+
+  // Angreifer-Bogenschützen erschöpfen (kämpfen nicht in Feldschlacht)
+  atkRanged.forEach(u => {
+    const live = G.units.find(x => x.id === u.id);
+    if(live && live.status !== 'dead') updateUnitInG({ ...live, exhausted: true });
+  });
+  // Kavallerie mit kav_fernkampf ebenfalls erschöpfen
+  kavFernkampfUnits.forEach(u => {
+    const live = G.units.find(x => x.id === u.id);
+    if(live && live.status !== 'dead') updateUnitInG({ ...live, exhausted: true });
+  });
+  // Garnison-Bogenschützen erschöpfen (werden zu Beginn der Belagerung zurückgesetzt)
+  defRanged.forEach(u => {
+    const live = G.units.find(x => x.id === u.id);
+    if(live && live.status !== 'dead') updateUnitInG({ ...live, exhausted: true });
+  });
+
+  cs.fernkampfDone = true;
+  cs.lastRolls     = { attackerRolls: atkRangedRolls, defenderRolls: defRangedRolls };
+
+  const atkSurvivors = getLiveUnits(cs.attackerUnitIds);
+  if(atkSurvivors.length === 0){
+    cs.phase = COMBAT_STATES.RESOLUTION;
+    return { atkRangedRolls, defRangedRolls, tribokReduction, attackerSurvives: false };
+  }
+
+  cs.phase = COMBAT_STATES.FELDSCHLACHT;
+  cs.round = 0;
+  return { atkRangedRolls, defRangedRolls, tribokReduction, attackerSurvives: true };
+}
+
+/* ── Phase 1: Feldschlacht ───────────────────────────────────── */
+
+// Eine Feldschlacht-Runde ausführen
+// outcome: 'continues' | 'attacker_wins' | 'defender_wins' | 'siege'
+function executeFeldschlachtRound(){
+  const cs = combatState;
+  cs.round++;
+
+  const atkUnits = getLiveUnits(cs.attackerUnitIds).filter(u => !u.exhausted);
+  const defUnits = getLiveUnits(cs.defenderFieldIds).filter(u => !u.exhausted);
+
+  const atkGenBonus = getGeneralAbilityId(cs.attacker) === 'kampfbonus_alle' ? 1 : 0;
+
+  // Gleichzeitig würfeln
+  const atkRolls = rollAllUnits(atkUnits, atkGenBonus);
+  const defRolls = rollAllUnits(defUnits, 0);
+
+  const atkHits = atkRolls.filter(r => r.hit).length;
+  const defHits = defRolls.filter(r => r.hit).length;
+
+  cs.lastRolls   = { attackerRolls: atkRolls, defenderRolls: defRolls };
+  cs.pendingHits = { attackerHits: atkHits, defenderHits: defHits };
+
+  // Schaden nach ALLEN Würfen verteilen
+  const updatedAtk = applyHitsToUnits(getLiveUnits(cs.attackerUnitIds), defHits);
+  const updatedDef = applyHitsToUnits(getLiveUnits(cs.defenderFieldIds), atkHits);
+
+  updatedAtk.forEach(updateUnitInG);
+  updatedDef.forEach(updateUnitInG);
+
+  const atkSurvivors  = getLiveUnits(cs.attackerUnitIds);
+  const defSurvivors  = getLiveUnits(cs.defenderFieldIds);
+  const garrSurvivors = getLiveUnits(cs.defenderGarrisonIds);
+
+  let outcome = 'continues';
+  if(atkSurvivors.length === 0){
+    outcome = 'defender_wins';
+    cs.phase = COMBAT_STATES.RESOLUTION;
+  } else if(defSurvivors.length === 0 && garrSurvivors.length === 0){
+    outcome = 'attacker_wins';
+    cs.phase = COMBAT_STATES.RESOLUTION;
+  } else if(defSurvivors.length === 0 && garrSurvivors.length > 0){
+    outcome = 'siege';
+    cs.phase = COMBAT_STATES.BELAGERUNG;
+    const hex = G.hexMap[key(cs.hexQ, cs.hexR)];
+    if(hex) hex.besieged = true;
+  }
+
+  return { atkRolls, defRolls, atkHits, defHits, outcome };
+}
+
+/* ── Phase 2: Belagerung ─────────────────────────────────────── */
+
+// Einmalige Fernkampf-Phase zu Beginn der Belagerung
+function executeSiegeFernkampf(){
+  if(combatState.siegeFernkampfDone) return null;
+  const cs = combatState;
+
+  // Garnison-Bogenschützen-Erschöpfung zurücksetzen (neue Fernkampfphase)
+  getLiveUnits(cs.defenderGarrisonIds).forEach(u => {
+    if(u.ranged === true) updateUnitInG({ ...u, exhausted: false });
+  });
+
+  const atkUnits   = getLiveUnits(cs.attackerUnitIds);
+  const garrUnits  = getLiveUnits(cs.defenderGarrisonIds);
+  const atkRanged  = atkUnits.filter(u => u.ranged === true && !u.exhausted);
+  const garrRanged = garrUnits.filter(u => u.ranged === true && !u.exhausted);
+
+  const atkGenBonus = getGeneralAbilityId(cs.attacker) === 'kampfbonus_alle' ? 1 : 0;
+  const burgBonus   = cs.burgBonus;
+
+  // Gleichzeitig würfeln (Angreifer mit Burgbonus-Malus)
+  const atkRangedRolls  = rollAllUnitsWithBurg(atkRanged, atkGenBonus, burgBonus);
+  const garrRangedRolls = rollAllUnits(garrRanged, 0);
+
+  const atkHits  = atkRangedRolls.filter(r => r.hit).length;
+  const garrHits = garrRangedRolls.filter(r => r.hit).length;
+
+  // Schaden nach ALLEN Würfen verteilen
+  const updatedAtk  = applyHitsToUnits([...atkUnits],  garrHits);
+  const updatedGarr = applyHitsToUnits([...garrUnits], atkHits);
+
+  updatedAtk.forEach(updateUnitInG);
+  updatedGarr.forEach(updateUnitInG);
+
+  // Erschöpfen nach Schuss
+  atkRanged.forEach(u => {
+    const live = G.units.find(x => x.id === u.id);
+    if(live && live.status !== 'dead') updateUnitInG({ ...live, exhausted: true });
+  });
+  garrRanged.forEach(u => {
+    const live = G.units.find(x => x.id === u.id);
+    if(live && live.status !== 'dead') updateUnitInG({ ...live, exhausted: true });
+  });
+
+  cs.siegeFernkampfDone = true;
+  cs.lastRolls = { attackerRolls: atkRangedRolls, defenderRolls: garrRangedRolls };
+
+  const atkSurvivors = getLiveUnits(cs.attackerUnitIds);
+  if(atkSurvivors.length === 0){
+    cs.phase = COMBAT_STATES.RESOLUTION;
+    return { atkRangedRolls, garrRangedRolls, attackerSurvives: false };
+  }
+
+  return { atkRangedRolls, garrRangedRolls, attackerSurvives: true };
+}
+
+// Eine Belagerungs-Kampfrunde (Angreifer vs. Garnison, mit Burgbonus-Malus)
+// outcome: 'continues' | 'attacker_wins_siege' | 'no_garrison_unit' | 'defender_wins'
+function executeBelagerungsRound(){
+  const cs = combatState;
+  cs.round++;
+
+  const atkUnits  = getLiveUnits(cs.attackerUnitIds).filter(u => !u.exhausted);
+  const garrUnits = getLiveUnits(cs.defenderGarrisonIds).filter(u => !u.exhausted);
+
+  const atkGenBonus = getGeneralAbilityId(cs.attacker) === 'kampfbonus_alle' ? 1 : 0;
+  const burgBonus   = cs.burgBonus;
+
+  // Gleichzeitig würfeln (Angreifer mit Burgbonus-Malus)
+  const atkRolls  = rollAllUnitsWithBurg(atkUnits, atkGenBonus, burgBonus);
+  const garrRolls = rollAllUnits(garrUnits, 0);
+
+  const atkHits  = atkRolls.filter(r => r.hit).length;
+  const garrHits = garrRolls.filter(r => r.hit).length;
+
+  cs.lastRolls   = { attackerRolls: atkRolls, defenderRolls: garrRolls };
+  cs.pendingHits = { attackerHits: atkHits, defenderHits: garrHits };
+
+  // Schaden nach ALLEN Würfen verteilen
+  const updatedAtk  = applyHitsToUnits(getLiveUnits(cs.attackerUnitIds), garrHits);
+  const updatedGarr = applyHitsToUnits(getLiveUnits(cs.defenderGarrisonIds), atkHits);
+
+  updatedAtk.forEach(updateUnitInG);
+  updatedGarr.forEach(updateUnitInG);
+
+  const atkSurvivors  = getLiveUnits(cs.attackerUnitIds);
+  const garrSurvivors = getLiveUnits(cs.defenderGarrisonIds);
+
+  let outcome = 'continues';
+  if(atkSurvivors.length === 0){
+    outcome = 'defender_wins';
+    cs.phase = COMBAT_STATES.RESOLUTION;
+  } else if(garrSurvivors.length === 0){
+    const canGarrison = atkSurvivors.find(u => (UNIT_STATS[u.type] || {}).garrisonable);
+    outcome = canGarrison ? 'attacker_wins_siege' : 'no_garrison_unit';
+    cs.phase = COMBAT_STATES.RESOLUTION;
+  }
+
+  return { atkRolls, garrRolls, atkHits, garrHits, outcome };
+}
+
+/* ── Resolution ──────────────────────────────────────────────── */
+
+// Angreifer zieht auf Ausgangsfeld zurück (Niederlage oder aktiver Rückzug)
+function resolveAttackerRetreat(){
+  const cs        = combatState;
+  const prevLoc   = unitLocKey(cs.prevHexQ, cs.prevHexR);
+  const survivors = getLiveUnits(cs.attackerUnitIds);
+
+  survivors.forEach(u => updateUnitInG({ ...u, location: prevLoc }));
+
+  const hexTo   = G.hexMap[key(cs.hexQ,     cs.hexR)];
+  const hexFrom = G.hexMap[key(cs.prevHexQ, cs.prevHexR)];
+  if(hexTo)   hexTo.fieldUnits[cs.attacker]   = 0;
+  if(hexFrom) hexFrom.fieldUnits[cs.attacker] = survivors.length;
+
+  combatState.phase = COMBAT_STATES.IDLE;
+}
+
+function resolvePlayerRetreat(){ resolveAttackerRetreat(); }
+
+// Angreifer gewinnt Feldschlacht ohne Garnison (Feld übernehmen)
+function resolveAttackerWins(){
+  const cs  = combatState;
+  const hex = G.hexMap[key(cs.hexQ, cs.hexR)];
+
+  G.units.forEach((u, i) => {
+    if(u.owner === `player_${cs.defender}` &&
+       u.location === unitLocKey(cs.hexQ, cs.hexR)){
+      G.units[i] = { ...u, status: 'dead' };
+    }
+  });
+  pruneDeadUnits();
+
+  if(hex){
+    hex.owner                   = cs.attacker;
+    hex.fieldUnits[cs.defender] = 0;
+    hex.garrison[cs.defender]   = 0;
+    hex.fieldUnits[cs.attacker] = getLiveUnits(cs.attackerUnitIds).length;
+    hex.besieged                = false;
+  }
+
+  combatState.phase = COMBAT_STATES.IDLE;
+}
+
+// Burg einnehmen – garrisonUnitId: ID der Einheit die in der Burg bleibt
+function resolveCapture(garrisonUnitId){
+  const cs      = combatState;
+  const hex     = G.hexMap[key(cs.hexQ, cs.hexR)];
+  const garrUnit = G.units.find(u => u.id === garrisonUnitId);
+  if(!hex || !garrUnit) return;
+
+  // Alle Verteidiger-Einheiten auf dem Feld entfernen
+  G.units.forEach((u, i) => {
+    if(u.owner === `player_${cs.defender}` &&
+       u.location === unitLocKey(cs.hexQ, cs.hexR)){
+      G.units[i] = { ...u, status: 'dead' };
+    }
+  });
+
+  // Gewählte Einheit als neue Garnison einsetzen
+  updateUnitInG({ ...garrUnit, inGarrison: true, exhausted: false, status: 'healthy' });
+
+  pruneDeadUnits();
+
+  const remainingField = getLiveUnits(cs.attackerUnitIds)
+    .filter(u => u.id !== garrisonUnitId && !u.inGarrison);
+
+  hex.owner                   = cs.attacker;
+  hex.fieldUnits[cs.attacker] = remainingField.length;
+  hex.fieldUnits[cs.defender] = 0;
+  hex.garrison[cs.attacker]   = 1;
+  hex.garrison[cs.defender]   = 0;
+  hex.besieged                = false;
+
+  combatState.phase = COMBAT_STATES.IDLE;
+}
+
+// Burg neutralisieren (Angreifer hat keine garnisonfähige Einheit)
+function resolveNeutralize(){
+  const cs  = combatState;
+  const hex = G.hexMap[key(cs.hexQ, cs.hexR)];
+
+  G.units.forEach((u, i) => {
+    if(u.owner === `player_${cs.defender}` &&
+       u.location === unitLocKey(cs.hexQ, cs.hexR)){
+      G.units[i] = { ...u, status: 'dead' };
+    }
+  });
+  pruneDeadUnits();
+
+  if(hex){
+    hex.owner                   = null;
+    hex.garrison[cs.defender]   = 0;
+    hex.fieldUnits[cs.attacker] = getLiveUnits(cs.attackerUnitIds).length;
+    hex.besieged                = false;
+  }
+
+  combatState.phase = COMBAT_STATES.IDLE;
+}
+
+/* ── UI-Varianten: nur würfeln, Schaden separat ──────────────── */
+
+// Nur Würfeln für Feldschlacht (ohne auto-apply – UI verteilt Schaden)
+function rollFeldschlachtOnly(){
+  const cs = combatState;
+  cs.round++;
+  const atkUnits = getLiveUnits(cs.attackerUnitIds).filter(u => !u.exhausted);
+  const defUnits = getLiveUnits(cs.defenderFieldIds).filter(u => !u.exhausted);
+  const atkGenBonus = getGeneralAbilityId(cs.attacker) === 'kampfbonus_alle' ? 1 : 0;
+  const atkRolls = rollAllUnits(atkUnits, atkGenBonus);
+  const defRolls = rollAllUnits(defUnits, 0);
+  const atkHits  = atkRolls.filter(r => r.hit).length;
+  const defHits  = defRolls.filter(r => r.hit).length;
+  cs.lastRolls   = { attackerRolls: atkRolls, defenderRolls: defRolls };
+  cs.pendingHits = { attackerHits: atkHits, defenderHits: defHits };
+  return { atkRolls, defRolls, atkHits, defHits };
+}
+
+// Nur Würfeln für Belagerung (ohne auto-apply)
+function rollBelagerungsOnly(){
+  const cs = combatState;
+  cs.round++;
+  const atkUnits  = getLiveUnits(cs.attackerUnitIds).filter(u => !u.exhausted);
+  const garrUnits = getLiveUnits(cs.defenderGarrisonIds).filter(u => !u.exhausted);
+  const atkGenBonus = getGeneralAbilityId(cs.attacker) === 'kampfbonus_alle' ? 1 : 0;
+  const atkRolls  = rollAllUnitsWithBurg(atkUnits, atkGenBonus, cs.burgBonus);
+  const garrRolls = rollAllUnits(garrUnits, 0);
+  const atkHits   = atkRolls.filter(r => r.hit).length;
+  const garrHits  = garrRolls.filter(r => r.hit).length;
+  cs.lastRolls   = { attackerRolls: atkRolls, defenderRolls: garrRolls };
+  cs.pendingHits = { attackerHits: atkHits, defenderHits: garrHits };
+  return { atkRolls, garrRolls, atkHits, garrHits };
+}
+
+// Einen Treffer manuell auf eine Einheit zuweisen
+function assignHitToUnit(unitId){
+  const unit = G.units.find(u => u.id === unitId);
+  if(!unit || unit.status === 'dead') return false;
+  updateUnitInG(applyHit(unit));
+  return true;
+}
+
+// Kampfausgang prüfen (nach manuellem Hit-Assign)
+function checkCombatOutcome(){
+  const cs = combatState;
+  const atkAlive  = getLiveUnits(cs.attackerUnitIds).length;
+  const defAlive  = getLiveUnits(cs.defenderFieldIds).length;
+  const garrAlive = getLiveUnits(cs.defenderGarrisonIds).length;
+
+  if(atkAlive === 0){
+    cs.phase = COMBAT_STATES.RESOLUTION;
+    return 'defender_wins';
+  }
+  if(defAlive === 0 && garrAlive === 0){
+    cs.phase = COMBAT_STATES.RESOLUTION;
+    return 'attacker_wins';
+  }
+  if(defAlive === 0 && garrAlive > 0 && cs.phase !== COMBAT_STATES.BELAGERUNG){
+    cs.phase = COMBAT_STATES.BELAGERUNG;
+    const hex = G.hexMap[key(cs.hexQ, cs.hexR)];
+    if(hex) hex.besieged = true;
+    return 'siege';
+  }
+  if(garrAlive === 0 && cs.phase === COMBAT_STATES.BELAGERUNG && atkAlive > 0){
+    cs.phase = COMBAT_STATES.RESOLUTION;
+    return getLiveUnits(cs.attackerUnitIds).find(u => (UNIT_STATS[u.type]||{}).garrisonable)
+      ? 'attacker_wins_siege' : 'no_garrison_unit';
+  }
+  return 'continues';
+}
+
+/* ══════════════════════════════════════════════════════════════
+   KAMPF-UI
+   ══════════════════════════════════════════════════════════════ */
+
+const UNIT_ICONS = {
+  vasall:'🪖', bogenschuetze:'🏹', ritter:'⚔️', leichte_kav:'🐎',
+  schwere_kav:'🛡', tribok:'🪨', general:'👑', besatzung:'🏰',
+};
+const UNIT_LABELS = {
+  vasall:'Vasall', bogenschuetze:'Bogenschütze', ritter:'Ritter',
+  leichte_kav:'Leichte Kav.', schwere_kav:'Schwere Kav.',
+  tribok:'Tribok', general:'General', besatzung:'Besatzung',
+};
+
+const combatUI = {
+  rollsDisplayed: false,
+  lastRollResult: null,
+  distStep:       null,   // 'def_takes' | 'atk_takes' | null
+  hitsRemaining:  0,
+  atkHitsRound:   0,
+  defHitsRound:   0,
+  selectedGarrId: null,
+};
+
+function openCombatOverlay(){
+  combatUI.rollsDisplayed = false;
+  combatUI.lastRollResult = null;
+  combatUI.distStep       = null;
+  combatUI.hitsRemaining  = 0;
+  combatUI.atkHitsRound   = 0;
+  combatUI.defHitsRound   = 0;
+  combatUI.selectedGarrId = null;
+  document.getElementById('combat-overlay').style.display = 'block';
+  renderCombatOverlay();
+}
+
+function closeCombatOverlay(){
+  document.getElementById('combat-overlay').style.display = 'none';
+}
+
+function showCOView(v){
+  ['a','b','c'].forEach(x =>
+    document.getElementById('co-view-'+x).style.display = x===v ? 'block' : 'none'
+  );
+}
+
+function renderCombatOverlay(){
+  const cs  = combatState;
+  const atk = G.players[cs.attacker];
+  const def = G.players[cs.defender];
+  const fAtk = FACTIONS[atk?.faction];
+  const fDef = FACTIONS[def?.faction];
+
+  // Header
+  let header = '⚔️ KAMPF';
+  if(cs.phase === COMBAT_STATES.FELDSCHLACHT)
+    header = `⚔️ FELDSCHLACHT – RUNDE ${cs.round + (combatUI.rollsDisplayed ? 0 : 1)}`;
+  else if(cs.phase === COMBAT_STATES.BELAGERUNG)
+    header = `🏰 BELAGERUNG – RUNDE ${cs.round}  |  Burgbonus –${cs.burgBonus}`;
+  else if(cs.phase === COMBAT_STATES.RESOLUTION)
+    header = '⚔️ KAMPF ENTSCHIEDEN';
+  document.getElementById('co-header').textContent = header;
+
+  const aC = PLAYER_COLORS[cs.attacker], dC = PLAYER_COLORS[cs.defender];
+  document.getElementById('co-subheader').innerHTML =
+    `Angreifer: <span style="color:${aC}">${PLAYER_NAMES[cs.attacker]}` +
+    (fAtk ? ' – '+fAtk.name : '') + '</span> &nbsp;·&nbsp; ' +
+    `Verteidiger: <span style="color:${dC}">${PLAYER_NAMES[cs.defender]}` +
+    (fDef ? ' – '+fDef.name : '') + '</span>';
+
+  const noteEl = document.getElementById('co-note');
+  const abilityId = getGeneralAbilityId(cs.attacker);
+  if(abilityId === 'kampfbonus_alle'){
+    noteEl.textContent = `👑 ${fAtk?.general?.name||'General'}: Alle eigenen Einheiten +1 Stärke`;
+    noteEl.style.display = 'block';
+  } else { noteEl.style.display = 'none'; }
+
+  const burgEl = document.getElementById('co-burg');
+  if(cs.phase === COMBAT_STATES.BELAGERUNG && cs.burgBonus > 0){
+    burgEl.textContent = `🏰 Burgverteidigung: Angreifer –${cs.burgBonus} auf Trefferschwelle`;
+    burgEl.style.display = 'block';
+  } else { burgEl.style.display = 'none'; }
+
+  if(cs.phase === COMBAT_STATES.RESOLUTION){ showCOView('c'); renderResView(); }
+  else if(combatUI.distStep)               { showCOView('b'); renderDistView(); }
+  else                                     { showCOView('a'); renderRollView(); }
+}
+
+/* ── Ansicht A ───────────────────────────────────────────────── */
+function renderRollView(){
+  const cs    = combatState;
+  const rolls = combatUI.rollsDisplayed ? cs.lastRolls : null;
+  const defIds = cs.phase === COMBAT_STATES.BELAGERUNG
+    ? cs.defenderGarrisonIds : cs.defenderFieldIds;
+
+  renderSidePanel('co-atk', cs.attackerUnitIds, cs.attacker, rolls?.attackerRolls, 'ANGREIFER');
+  renderSidePanel('co-def', defIds,              cs.defender, rolls?.defenderRolls, 'VERTEIDIGER');
+
+  const btn = document.getElementById('co-roll-btn');
+  btn.disabled    = combatUI.rollsDisplayed;
+  btn.textContent = combatUI.rollsDisplayed ? '🎲 Gewürfelt' : '🎲 WÜRFELN';
+}
+
+function renderSidePanel(id, unitIds, playerIdx, rollResults, label){
+  const el    = document.getElementById(id);
+  const color = PLAYER_COLORS[playerIdx];
+  const live  = getLiveUnits(unitIds).filter(u => !u.exhausted);
+  const spent = unitIds
+    .map(i => G.units.find(u => u.id === i))
+    .filter(u => u && (u.status === 'dead' || u.exhausted));
+
+  let h = `<div class="co-side-title" style="color:${color}">${label}: ${PLAYER_NAMES[playerIdx]}</div>`;
+  let hits = 0;
+
+  live.forEach(u => {
+    const icon  = UNIT_ICONS[u.type] || '⚔️';
+    const lbl   = UNIT_LABELS[u.type] || u.type;
+    const cls   = u.status === 'wounded' ? ' wounded' : '';
+    const badge = u.status === 'wounded' ? ' 🩹' : '';
+    let roll = '';
+    if(rollResults){
+      const r = rollResults.find(x => x.unitId === u.id);
+      if(r){ const hit = r.hit; if(hit) hits++;
+        roll = `<span class="co-roll ${hit?'hit':'miss'}">🎲${r.roll} ${hit?'✓':'✗'}</span>`; }
+    }
+    h += `<div class="co-unit-row${cls}">${icon} ${lbl}${badge}${roll}</div>`;
+  });
+
+  // Exhausted/dead shown dimmed
+  spent.forEach(u => {
+    const icon = UNIT_ICONS[u.type] || '⚔️';
+    const lbl  = UNIT_LABELS[u.type] || u.type;
+    const tag  = u.status === 'dead' ? '💀' : '😴';
+    h += `<div class="co-unit-row dead">${icon} ${lbl} ${tag}</div>`;
+  });
+
+  if(rollResults)
+    h += `<div class="co-hits" style="color:${hits>0?'#88cc88':'#888'}">→ ${hits} Treffer</div>`;
+
+  el.innerHTML = h;
+}
+
+/* ── Würfeln Handler ─────────────────────────────────────────── */
+function onCombatRoll(){
+  if(combatUI.rollsDisplayed) return;
+  const cs = combatState;
+
+  let result;
+  if(cs.phase === COMBAT_STATES.BELAGERUNG){
+    if(!cs.siegeFernkampfDone){
+      result = executeSiegeFernkampf();  // auto-applies (no choices needed)
+      // Siege fernkampf = auto-executed; check outcome then show round view
+      combatUI.rollsDisplayed = false;
+      renderCombatOverlay();
+      return;
+    }
+    result = rollBelagerungsOnly();
+    combatUI.defHitsRound = result.garrHits;
+    combatUI.atkHitsRound = result.atkHits;
+  } else {
+    result = rollFeldschlachtOnly();
+    combatUI.atkHitsRound = result.atkHits;
+    combatUI.defHitsRound = result.defHits;
+  }
+
+  combatUI.lastRollResult = result;
+  combatUI.rollsDisplayed = true;
+
+  // Dice animation then show results
+  renderRollView();
+  document.querySelectorAll('.co-roll').forEach(el => el.classList.add('co-spinning'));
+  setTimeout(() => startDistribution(), 550);
+}
+
+function startDistribution(){
+  const cs = combatState;
+  // Defender takes attacker's hits first
+  if(combatUI.atkHitsRound > 0){
+    combatUI.distStep      = 'def_takes';
+    combatUI.hitsRemaining = combatUI.atkHitsRound;
+  } else if(combatUI.defHitsRound > 0){
+    combatUI.distStep      = 'atk_takes';
+    combatUI.hitsRemaining = combatUI.defHitsRound;
+  } else {
+    // No hits on either side → round summary
+    combatUI.distStep = null;
+    showCOView('c');
+    renderRoundSummary();
+    return;
+  }
+  showCOView('b');
+  renderDistView();
+}
+
+function onCombatRetreat(){
+  resolvePlayerRetreat();
+  closeCombatOverlay();
+  updateHUD();
+  setStatus(`${PLAYER_NAMES[G.current]}: Rückzug. Zug beenden.`);
+}
+
+/* ── Ansicht B ───────────────────────────────────────────────── */
+function renderDistView(){
+  const cs   = combatState;
+  const step = combatUI.distStep;
+  const isDefTakes = step === 'def_takes';
+
+  const playerIdx = isDefTakes ? cs.defender : cs.attacker;
+  const sColor    = PLAYER_COLORS[playerIdx];
+  const sName     = PLAYER_NAMES[playerIdx];
+  const hits      = combatUI.hitsRemaining;
+  const unitIds   = isDefTakes
+    ? (cs.phase === COMBAT_STATES.BELAGERUNG ? cs.defenderGarrisonIds : cs.defenderFieldIds)
+    : cs.attackerUnitIds;
+
+  document.getElementById('co-pending').textContent =
+    `${hits} Treffer${hits!==1?'':''}  auf ${sName} zu verteilen`;
+  document.getElementById('co-dist-label').innerHTML =
+    `<span style="color:${sColor}">${sName}</span>: Klicke auf eine Einheit um Treffer zuzuweisen:`;
+  document.getElementById('co-sim-note').style.display = 'block';
+
+  const btnsEl = document.getElementById('co-unit-btns');
+  const available = getLiveUnits(unitIds);
+
+  btnsEl.innerHTML = available.map(u => {
+    const icon  = UNIT_ICONS[u.type] || '⚔️';
+    const lbl   = UNIT_LABELS[u.type] || u.type;
+    const wnd   = u.status === 'wounded';
+    const wBadge = wnd ? ' 🩹' : '';
+    return `<button class="co-ubtn${wnd?' wounded':''}"
+              onclick="onUnitHitClick('${u.id}')">
+              ${icon} ${lbl}${wBadge}
+            </button>`;
+  }).join('') ||
+  `<div style="opacity:.5;font-size:.77rem;text-align:center">Keine lebenden Einheiten</div>`;
+}
+
+function onUnitHitClick(unitId){
+  if(combatUI.hitsRemaining <= 0) return;
+  const unitBefore = G.units.find(u => u.id === unitId);
+  if(!unitBefore || unitBefore.status === 'dead') return;
+
+  const wasDead = unitBefore.status === 'dead';
+  assignHitToUnit(unitId);
+  combatUI.hitsRemaining--;
+
+  const unitAfter = G.units.find(u => u.id === unitId);
+  const justDied  = unitAfter && unitAfter.status === 'dead';
+
+  if(combatUI.hitsRemaining <= 0){
+    // This side is done – switch to other side or finish
+    const step = combatUI.distStep;
+    if(step === 'def_takes' && combatUI.defHitsRound > 0){
+      combatUI.distStep      = 'atk_takes';
+      combatUI.hitsRemaining = combatUI.defHitsRound;
+      renderDistView();
+    } else {
+      combatUI.distStep = null;
+      const outcome = checkCombatOutcome();
+      if(outcome === 'continues' || outcome === 'siege'){
+        showCOView('c');
+        renderRoundSummary();
+      } else {
+        showCOView('c');
+        renderResView();
+      }
+    }
+    return;
+  }
+
+  renderDistView();
+}
+
+/* ── Ansicht C: Rundenende ───────────────────────────────────── */
+function renderRoundSummary(){
+  const cs  = combatState;
+  const res = combatUI.lastRollResult;
+
+  document.getElementById('co-res-title').textContent = `Runde ${cs.round} beendet`;
+  document.getElementById('co-res-body').innerHTML =
+    `Angreifer erzielte: ${combatUI.atkHitsRound} Treffer &nbsp;·&nbsp; ` +
+    `erhalten: ${combatUI.defHitsRound} Treffer<br>` + buildCasualtySummary();
+  document.getElementById('co-garr-area').style.display = 'none';
+
+  const isNowSiege = cs.phase === COMBAT_STATES.BELAGERUNG;
+  const nextLbl    = isNowSiege ? '🏰 BELAGERUNG STARTEN' : '⚔️ NÄCHSTE RUNDE';
+  document.getElementById('co-res-actions').innerHTML =
+    `<button class="co-btn primary" onclick="onNextRound()">${nextLbl}</button>
+     <button class="co-btn danger" onclick="onCombatRetreat()">🏳 ABZUG</button>`;
+}
+
+function onNextRound(){
+  combatUI.rollsDisplayed = false;
+  combatUI.lastRollResult = null;
+  combatUI.atkHitsRound   = 0;
+  combatUI.defHitsRound   = 0;
+  renderCombatOverlay();
+}
+
+/* ── Ansicht C: Resolution ───────────────────────────────────── */
+function renderResView(){
+  const cs = combatState;
+  const atkAlive  = getLiveUnits(cs.attackerUnitIds);
+  const garrAlive = getLiveUnits(cs.defenderGarrisonIds);
+  const hex       = G.hexMap[key(cs.hexQ, cs.hexR)];
+  const destName  = hex?.castleName || `(${cs.hexQ},${cs.hexR})`;
+
+  let title = '', body = '';
+  let showGarr = false;
+
+  if(atkAlive.length === 0){
+    title = '🏳 Angreifer zurückgeschlagen';
+    body  = `${PLAYER_NAMES[cs.attacker]}: Rückzug.<br>
+             ${PLAYER_NAMES[cs.defender]}: Verteidigung erfolgreich!<br><br>` +
+            buildCasualtySummary();
+    document.getElementById('co-garr-area').style.display = 'none';
+    document.getElementById('co-res-actions').innerHTML =
+      `<button class="co-btn" onclick="onResClose('retreat')">✕ Schließen</button>`;
+  } else if(garrAlive.length === 0 && cs.phase === COMBAT_STATES.BELAGERUNG){
+    const canGarr = atkAlive.filter(u => (UNIT_STATS[u.type]||{}).garrisonable);
+    if(canGarr.length > 0){
+      title    = `🏰 ${destName} eingenommen!`;
+      body     = buildCasualtySummary();
+      showGarr = true;
+    } else {
+      title = `🏰 ${destName} neutralisiert`;
+      body  = `Keine garnisonfähige Einheit – Burg fällt ins Niemandsland.<br>` +
+              buildCasualtySummary();
+      document.getElementById('co-garr-area').style.display = 'none';
+      document.getElementById('co-res-actions').innerHTML =
+        `<button class="co-btn primary" onclick="onResClose('neutralize')">✓ Weiter</button>`;
+    }
+  } else {
+    title = `⚔️ ${PLAYER_NAMES[cs.attacker]} siegt!`;
+    body  = `${destName} eingenommen.<br>` + buildCasualtySummary();
+    document.getElementById('co-garr-area').style.display = 'none';
+    document.getElementById('co-res-actions').innerHTML =
+      `<button class="co-btn primary" onclick="onResClose('atk_wins')">✓ Weiter</button>`;
+  }
+
+  document.getElementById('co-res-title').textContent = title;
+  document.getElementById('co-res-body').innerHTML     = body;
+
+  if(showGarr){
+    const garArea = document.getElementById('co-garr-area');
+    garArea.style.display = 'block';
+    const canGarr = atkAlive.filter(u => (UNIT_STATS[u.type]||{}).garrisonable);
+    document.getElementById('co-garr-btns').innerHTML = canGarr.map(u =>
+      `<button class="co-ubtn" onclick="selectGarrUnit(this,'${u.id}')">
+        ${UNIT_ICONS[u.type]||'⚔️'} ${UNIT_LABELS[u.type]||u.type}
+       </button>`
+    ).join('');
+    document.getElementById('co-capture-btn').disabled = true;
+    combatUI.selectedGarrId = null;
+    document.getElementById('co-res-actions').innerHTML = '';
+  }
+}
+
+function buildCasualtySummary(){
+  const cs = combatState;
+  const allIds = [...cs.attackerUnitIds, ...cs.defenderFieldIds, ...cs.defenderGarrisonIds];
+  const atkDead = cs.attackerUnitIds
+    .map(id => G.units.find(u => u.id===id)).filter(u => u && u.status==='dead');
+  const defDead = [...cs.defenderFieldIds,...cs.defenderGarrisonIds]
+    .map(id => G.units.find(u => u.id===id)).filter(u => u && u.status==='dead');
+  const fmt = arr => arr.length
+    ? arr.map(u => `${UNIT_ICONS[u.type]||'⚔️'} ${UNIT_LABELS[u.type]||u.type}`).join(', ')
+    : '–';
+  return `Verluste Angreifer: ${fmt(atkDead)}<br>Verluste Verteidiger: ${fmt(defDead)}`;
+}
+
+function selectGarrUnit(btn, unitId){
+  combatUI.selectedGarrId = unitId;
+  document.querySelectorAll('#co-garr-btns .co-ubtn').forEach(b => b.style.borderColor='');
+  btn.style.borderColor = '#c9a227';
+  document.getElementById('co-capture-btn').disabled = false;
+}
+
+function onCapture(){
+  if(!combatUI.selectedGarrId) return;
+  resolveCapture(combatUI.selectedGarrId);
+  closeCombatOverlay();
+  updateHUD();
+  setStatus(`🏰 Burg eingenommen! ${PLAYER_NAMES[G.current]}: Zug beenden.`);
+}
+
+function onResClose(type){
+  if(type === 'retreat')    resolveAttackerRetreat();
+  else if(type === 'atk_wins') resolveAttackerWins();
+  else if(type === 'neutralize') resolveNeutralize();
+  closeCombatOverlay();
+  updateHUD();
+  setStatus(`${PLAYER_NAMES[G.current]}: Kampf beendet. Zug beenden.`);
+}
+
+/* ── Einheiten-Tabelle ───────────────────────────────────────── */
+function showUnitTable(){
+  const rows = [
+    ['Einheit','Kosten','Stärke','Treffer-Chance','Bewegung','Resistenz','Fernkampf','Burg'],
+    ...Object.entries(UNIT_STATS).map(([k,s]) => [
+      `${UNIT_ICONS[k]||''} ${UNIT_LABELS[k]||k}`,
+      `${s.cost} 🪙`,
+      s.strength,
+      `${Math.round((11-s.strength)/10*100)}%`,
+      s.move,
+      s.resist ? '✓' : '–',
+      s.ranged===true ? '✓' : s.ranged==='siege' ? 'nur Burgen' : '–',
+      s.garrisonable ? '✓' : '–',
+    ]),
+    ['👑 General','*','*','*','*','✓','*','–'],
+  ];
+  const hdr  = rows[0].map(h=>`<th>${h}</th>`).join('');
+  const body = rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+  document.getElementById('ut-table').innerHTML =
+    `<thead><tr>${hdr}</tr></thead><tbody>${body}</tbody>`;
+  document.getElementById('unit-table-overlay').style.display = 'block';
+}
+
+function hideUnitTable(){
+  document.getElementById('unit-table-overlay').style.display = 'none';
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDERER
+let canvas, ctx;
+
+function initCanvas(){
+  canvas=document.getElementById('game-canvas');
+  ctx=canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize',resizeCanvas);
+}
+
+function resizeCanvas(){
+  canvas.width=window.innerWidth;
+  canvas.height=window.innerHeight;
+}
+
+// Welt-Bounding-Box der Karte (gecacht nach buildMap)
+let _mapBounds=null;
+function mapBounds(){
+  if(_mapBounds) return _mapBounds;
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const h of Object.values(G.hexMap)){
+    const {x,y}=hexToPixel(h.q,h.r);
+    if(x-HEX_SIZE<x0)x0=x-HEX_SIZE; if(x+HEX_SIZE>x1)x1=x+HEX_SIZE;
+    if(y-HEX_SIZE<y0)y0=y-HEX_SIZE; if(y+HEX_SIZE>y1)y1=y+HEX_SIZE;
+  }
+  return (_mapBounds={x0,x1,y0,y1,w:x1-x0,h:y1-y0});
+}
+
+// ── Hauptschleife ──────────────────────────────────────────────
+function loop(){
+  requestAnimationFrame(loop);  // immer zuerst – Loop überlebt auch draw()-Fehler
+  handleKeys();
+  try{ draw(); }catch(e){ console.error('draw() Fehler:', e); }
+}
+
+// ── Zeichnen ───────────────────────────────────────────────────
+function draw(){
+  const W=canvas.width, H=canvas.height;
+
+  // Hintergrund
+  ctx.fillStyle='#0a0806';
+  ctx.fillRect(0,0,W,H);
+
+  // Subtiles Muster (Sternenhintergrund / Perlin wäre aufwendig – einfache Punkte)
+  ctx.fillStyle='rgba(201,162,39,0.03)';
+  for(let i=0;i<6;i++){
+    const gx=((CAM.x*0.05)%(W/3))+i*(W/6);
+    const gy=((CAM.y*0.05)%(H/3));
+    ctx.fillRect(gx,gy,1,1);
+  }
+
+  // Kamera-Transform anwenden
+  ctx.save();
+  ctx.setTransform(CAM.scale,0,0,CAM.scale,CAM.x,CAM.y);
+
+  // Alle Hexfelder zeichnen
+  for(const hex of Object.values(G.hexMap)) drawHex(hex);
+
+  ctx.restore();
+
+  // Minimap (immer zuletzt, im Screen-Space)
+  drawMinimap();
+}
+
+// ── Einzelnes Hexfeld ──────────────────────────────────────────
+function drawHex(hex){
+  const {x:cx,y:cy}=hexToPixel(hex.q,hex.r);
+  const k=key(hex.q,hex.r);
+  const isMov     = G.movableSet&&G.movableSet.has(k);
+  const isSel     = G.selected&&G.selected.q===hex.q&&G.selected.r===hex.r;
+  const isHov     = G.hoveredHex&&G.hoveredHex.q===hex.q&&G.hoveredHex.r===hex.r;
+  const isInfo    = G.clickedHex&&G.clickedHex.q===hex.q&&G.clickedHex.r===hex.r;
+  const isSumpfMov = isMov && hex.terrain==='sumpf';
+  const terrain   = hex.terrain || 'normal';
+
+  // ── 1. Terrain-Tile als Hintergrund (geclippt) ───────────────
+  const tile = TILES[terrain];
+  if(tile && tile.complete && tile.naturalWidth>0){
+    ctx.save();
+    hexPath(cx,cy,HEX_SIZE-1.5);
+    ctx.clip();
+    const s = HEX_SIZE*2.05;
+    ctx.drawImage(tile, cx-s/2, cy-s/2, s, s);
+    ctx.restore();
+  } else {
+    // Fallback-Farbe
+    const TC={normal:'#2d4a1e',see:'#1a3a5c',sumpf:'#3d4a1a',berge:'#5a5a5a'};
+    hexPath(cx,cy,HEX_SIZE-1.5);
+    ctx.fillStyle=TC[terrain]||'#0e1220'; ctx.fill();
+  }
+
+  // ── 2. Semi-transparente Overlays (Auswahl / Hover) ──────────
+  hexPath(cx,cy,HEX_SIZE-1.5);
+  if(isSel)            ctx.fillStyle='rgba(255,230,0,0.28)';
+  else if(isSumpfMov)  ctx.fillStyle='rgba(255,140,0,0.22)';
+  else if(isMov)       ctx.fillStyle='rgba(80,210,80,0.18)';
+  else if(isInfo)      ctx.fillStyle='rgba(255,230,100,0.12)';
+  else if(isHov)       ctx.fillStyle='rgba(160,190,255,0.14)';
+  else                 ctx.fillStyle='rgba(0,0,0,0)';
+  ctx.fill();
+
+  // CENTER: goldene Tönung
+  if(hex.type===T.CENTER && !isSel && !isMov){
+    hexPath(cx,cy,HEX_SIZE-1.5);
+    ctx.fillStyle='rgba(201,162,39,0.18)'; ctx.fill();
+  }
+
+  // ── 3. Rand ───────────────────────────────────────────────────
+  hexPath(cx,cy,HEX_SIZE-1.5);
+  let stroke='#182040', lineW=1.5;
+  if(isSel)                        { stroke='#c9a227'; lineW=3; }
+  else if(isSumpfMov)              { stroke='#ff8c00'; lineW=2.5; }
+  else if(isMov)                   { stroke='#55cc33'; lineW=2.5; }
+  else if(hex.type===T.CENTER)     { stroke='#c9a227'; lineW=2; }
+  else if(hex.type===T.HOME)       { stroke='#2a5230'; lineW=2; }
+  else if(terrain==='see')         { stroke='#2a6a9c'; lineW=1.5; }
+  else if(terrain==='berge')       { stroke='#7a7a7a'; lineW=1.5; }
+  else if(terrain==='sumpf')       { stroke='#4a5a1a'; lineW=1.5; }
+  ctx.strokeStyle=stroke; ctx.lineWidth=lineW; ctx.stroke();
+
+  // Glow für Auswahl/Bewegbar
+  if(isSel||isMov){
+    ctx.save();
+    hexPath(cx,cy,HEX_SIZE-1.5);
+    ctx.shadowColor=isSel?'#c9a227':isSumpfMov?'#ff8c00':'#55cc33';
+    ctx.shadowBlur=22; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Innerer Spieler-Ring bei Heimatfeldern
+  if(hex.type===T.HOME){
+    const hi=HOME_POS.findIndex(h=>h.q===hex.q&&h.r===hex.r);
+    if(hi>=0&&hi<G.numPlayers){
+      hexPath(cx,cy,HEX_SIZE-10);
+      ctx.strokeStyle=PLAYER_COLORS[hi]; ctx.lineWidth=3;
+      ctx.globalAlpha=0.65; ctx.stroke(); ctx.globalAlpha=1;
+    }
+  }
+
+  drawHexContent(hex,cx,cy);
+}
+
+function hexPath(cx,cy,r){
+  ctx.beginPath();
+  for(let i=0;i<6;i++){
+    const a=Math.PI/180*(60*i+30);
+    const px=cx+r*Math.cos(a), py=cy+r*Math.sin(a);
+    i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+}
+
+function drawHexContent(hex,cx,cy){
+  // Gelände-Symbole (subtil, unter Burg-Icons)
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(hex.terrain==='see'){
+    ctx.font=`${HEX_SIZE*.26}px sans-serif`;
+    ctx.fillStyle='rgba(120,190,255,0.55)';
+    ctx.fillText('〰〰',cx,cy+HEX_SIZE*.08);
+  } else if(hex.terrain==='sumpf'){
+    ctx.font=`${HEX_SIZE*.18}px sans-serif`;
+    ctx.fillStyle='rgba(140,180,80,0.55)';
+    ctx.fillText('≋ ≋ ≋',cx,cy+(hex.castles>0?HEX_SIZE*.32:0));
+  } else if(hex.terrain==='berge'){
+    ctx.font=`bold ${HEX_SIZE*.2}px sans-serif`;
+    ctx.fillStyle='rgba(210,210,210,0.5)';
+    ctx.fillText('▲  ▲',cx,cy+(hex.castles>0?HEX_SIZE*.35:HEX_SIZE*.05));
+  }
+
+  // Burgen
+  if(hex.castles>0) drawCastles(hex,cx,cy);
+
+  // Feldname
+  if(hex.castleName){
+    const fs=Math.max(11,HEX_SIZE*.12);
+    ctx.font=`bold ${fs}px Palatino,serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='rgba(212,184,120,0.75)';
+    ctx.fillText(hex.castleName,cx,cy+HEX_SIZE*.64);
+  }
+
+  // Feld- und Besatzungstruppen
+  drawUnits(hex,cx,cy);
+}
+
+function drawCastles(hex,cx,cy){
+  const n=hex.castles;
+  const isCenter=hex.type===T.CENTER;
+
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+
+  if(isCenter){
+    // Großes goldenes Zentrum
+    ctx.font=`${HEX_SIZE*.55}px sans-serif`;
+    ctx.fillText('🏰',cx,cy-HEX_SIZE*.1);
+    ctx.font=`${HEX_SIZE*.26}px sans-serif`;
+    ctx.fillStyle='#c9a227';
+    ctx.fillText('♛',cx,cy-HEX_SIZE*.6);
+  } else if(n===1){
+    ctx.font=`${HEX_SIZE*.44}px sans-serif`;
+    ctx.fillText('🏰',cx,cy-HEX_SIZE*.08);
+  } else if(n===2){
+    const s=HEX_SIZE*.33;
+    ctx.font=`${s*1.1}px sans-serif`;
+    ctx.fillText('🏰',cx-s*.55,cy-HEX_SIZE*.06);
+    ctx.fillText('🏰',cx+s*.55,cy-HEX_SIZE*.06);
+  } else {
+    const s=HEX_SIZE*.26;
+    ctx.font=`${s*1.1}px sans-serif`;
+    ctx.fillText('🏰',cx-s*.7,cy+HEX_SIZE*.08);
+    ctx.fillText('🏰',cx+s*.7,cy+HEX_SIZE*.08);
+    ctx.fillText('🏰',cx,      cy-s*.9);
+  }
+}
+
+function drawUnits(hex,cx,cy){
+  // Feldheer: oben-links im Feld, farbiger Kreis
+  const fPlayers=Object.keys(hex.fieldUnits).filter(p=>hex.fieldUnits[p]>0).map(Number);
+  fPlayers.forEach((p,idx)=>{
+    const count=hex.fieldUnits[p];
+    const bx=cx-HEX_SIZE*.56+idx*32;
+    const by=cy-HEX_SIZE*.54;
+    const r=14;
+
+    // Kreis-Hintergrund
+    ctx.beginPath(); ctx.arc(bx,by,r,0,Math.PI*2);
+    ctx.fillStyle=PLAYER_COLORS[p]; ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=1.5; ctx.stroke();
+
+    // Auswahl-Indikator
+    if(G.selected&&G.selected.q===hex.q&&G.selected.r===hex.r&&p===G.current){
+      ctx.beginPath(); ctx.arc(bx,by,r+4,0,Math.PI*2);
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+      ctx.setLineDash([4,3]); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // Icon / Zahl
+    ctx.font=`bold ${count>1?13:14}px sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#fff';
+    ctx.fillText(count>1?`${count}`:'⚔',bx,by);
+  });
+
+  // Burgbesatzung: unten-rechts, kleiner Schild
+  const gPlayers=Object.keys(hex.garrison).filter(p=>hex.garrison[p]>0).map(Number);
+  gPlayers.forEach((p,idx)=>{
+    const count=hex.garrison[p];
+    const bx=cx+HEX_SIZE*.35+idx*24;
+    const by=cy+HEX_SIZE*.48;
+    const r=10;
+
+    ctx.beginPath(); ctx.arc(bx,by,r,0,Math.PI*2);
+    ctx.fillStyle=PLAYER_COLORS[p];
+    ctx.globalAlpha=.72; ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=1; ctx.stroke();
+
+    ctx.font=`${count>1?11:12}px sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#fff';
+    ctx.fillText(count>1?`${count}`:'🛡',bx,by);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MINIMAP
+   ══════════════════════════════════════════════════════════════ */
+function drawMinimap(){
+  const mc=document.getElementById('minimap-canvas');
+  const mctx=mc.getContext('2d');
+  const MW=mc.width, MH=mc.height;
+  const b=mapBounds();
+
+  // Minimap-Skala: Karte passt in den Canvas
+  const ms=Math.min((MW-4)/b.w,(MH-4)/b.h);
+  const ox=(MW-b.w*ms)/2, oy=(MH-b.h*ms)/2;
+  function toMM(wx,wy){ return {x:(wx-b.x0)*ms+ox, y:(wy-b.y0)*ms+oy}; }
+
+  // Hintergrund
+  mctx.fillStyle='#0a0806'; mctx.fillRect(0,0,MW,MH);
+
+  // Hexfelder
+  for(const h of Object.values(G.hexMap)){
+    const {x:wx,y:wy}=hexToPixel(h.q,h.r);
+    const {x:mx,y:my}=toMM(wx,wy);
+    const mr=HEX_SIZE*ms*.88;
+
+    mctx.beginPath();
+    for(let i=0;i<6;i++){
+      const a=Math.PI/180*(60*i+30);
+      const px=mx+mr*Math.cos(a), py=my+mr*Math.sin(a);
+      i===0?mctx.moveTo(px,py):mctx.lineTo(px,py);
+    }
+    mctx.closePath();
+
+    let fc='#0e1220';
+    if(h.type===T.CENTER)   fc='#2a2000';
+    else if(h.type===T.MOUNTAIN) fc='#1c1814';
+    else if(h.type===T.HOME){
+      const hi=HOME_POS.findIndex(p=>p.q===h.q&&p.r===h.r);
+      fc=hi>=0&&hi<G.numPlayers?PLAYER_COLORS[hi]+'33':'#101a10';
+    }
+    mctx.fillStyle=fc; mctx.fill();
+    mctx.strokeStyle='#1e2030'; mctx.lineWidth=.6; mctx.stroke();
+
+    // Einheiten-Dots
+    Object.keys(h.fieldUnits).forEach(p=>{
+      if(h.fieldUnits[p]>0){
+        mctx.beginPath(); mctx.arc(mx,my,2.8,0,Math.PI*2);
+        mctx.fillStyle=PLAYER_COLORS[parseInt(p)]; mctx.fill();
+      }
+    });
+  }
+
+  // Viewport-Rechteck
+  const tl=screenToWorld(0,0);
+  const br=screenToWorld(canvas.width,canvas.height);
+  const m_tl=toMM(tl.x,tl.y);
+  const m_br=toMM(br.x,br.y);
+  mctx.strokeStyle='rgba(201,162,39,.8)';
+  mctx.lineWidth=1.5;
+  mctx.strokeRect(m_tl.x,m_tl.y,m_br.x-m_tl.x,m_br.y-m_tl.y);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EINGABE-HANDLER
+   ══════════════════════════════════════════════════════════════ */
+function initInput(){
+  canvas.addEventListener('mousedown', onDown);
+  canvas.addEventListener('mousemove', onMove);
+  canvas.addEventListener('mouseup',   onUp);
+  canvas.addEventListener('mouseleave',()=>{ INPUT.mouseDown=false; G.hoveredHex=null; });
+  canvas.addEventListener('wheel',     onWheel,{passive:false});
+  window.addEventListener('keydown',   e=>{INPUT.keys[e.code]=true; preventDefaultKeys(e);});
+  window.addEventListener('keyup',     e=>{INPUT.keys[e.code]=false;});
+
+  // Minimap-Klick: Kamera teleportieren
+  document.getElementById('minimap-canvas').addEventListener('click', onMinimapClick);
+}
+
+function preventDefaultKeys(e){
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))
+    e.preventDefault();
+}
+
+function onDown(e){
+  if(e.button!==0) return;
+  INPUT.mouseDown=true;
+  INPUT.dragStartX=e.clientX; INPUT.dragStartY=e.clientY;
+  INPUT.camStartX=CAM.x;      INPUT.camStartY=CAM.y;
+  INPUT.isDragging=false;
+}
+
+function onMove(e){
+  // Hover-Hex aktualisieren
+  const w=screenToWorld(e.clientX,e.clientY);
+  const h=pixelToHex(w.x,w.y);
+  G.hoveredHex=G.hexMap[key(h.q,h.r)]?h:null;
+
+  // Pan
+  if(INPUT.mouseDown){
+    const dx=e.clientX-INPUT.dragStartX, dy=e.clientY-INPUT.dragStartY;
+    if(!INPUT.isDragging&&(Math.abs(dx)>5||Math.abs(dy)>5)) INPUT.isDragging=true;
+    if(INPUT.isDragging){ CAM.x=INPUT.camStartX+dx; CAM.y=INPUT.camStartY+dy; }
+  }
+}
+
+function onUp(e){
+  if(e.button!==0) return;
+  if(!INPUT.isDragging){
+    const w=screenToWorld(e.clientX,e.clientY);
+    const h=pixelToHex(w.x,w.y);
+    onHexClick(h.q,h.r);
+  }
+  INPUT.mouseDown=false; INPUT.isDragging=false;
+}
+
+function onWheel(e){
+  e.preventDefault();
+  const factor=e.deltaY>0?0.88:1.14;
+  const newScale=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,CAM.scale*factor));
+  // Zoom auf Mausposition
+  CAM.x=e.clientX-(e.clientX-CAM.x)*(newScale/CAM.scale);
+  CAM.y=e.clientY-(e.clientY-CAM.y)*(newScale/CAM.scale);
+  CAM.scale=newScale;
+}
+
+function onMinimapClick(e){
+  const mc=document.getElementById('minimap-canvas');
+  const rect=mc.getBoundingClientRect();
+  const mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  const b=mapBounds();
+  const ms=Math.min((mc.width-4)/b.w,(mc.height-4)/b.h);
+  const ox=(mc.width-b.w*ms)/2, oy=(mc.height-b.h*ms)/2;
+  const wx=(mx-ox)/ms+b.x0;
+  const wy=(my-oy)/ms+b.y0;
+  CAM.x=canvas.width/2 -wx*CAM.scale;
+  CAM.y=canvas.height/2-wy*CAM.scale;
+}
+
+function zoomBy(delta){
+  const newScale=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,CAM.scale+delta));
+  const cx=canvas.width/2, cy=canvas.height/2;
+  CAM.x=cx-(cx-CAM.x)*(newScale/CAM.scale);
+  CAM.y=cy-(cy-CAM.y)*(newScale/CAM.scale);
+  CAM.scale=newScale;
+}
+
+function handleKeys(){
+  const spd=PAN_SPEED;
+  if(INPUT.keys['KeyW']||INPUT.keys['ArrowUp'])    CAM.y+=spd;
+  if(INPUT.keys['KeyS']||INPUT.keys['ArrowDown'])  CAM.y-=spd;
+  if(INPUT.keys['KeyA']||INPUT.keys['ArrowLeft'])  CAM.x+=spd;
+  if(INPUT.keys['KeyD']||INPUT.keys['ArrowRight']) CAM.x-=spd;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SPIELLOGIK
+   ══════════════════════════════════════════════════════════════ */
+function onHexClick(q,r){
+  const hex=G.hexMap[key(q,r)];
+  if(!hex){ G.clickedHex=null; hideInfo(); return; }
+
+  G.clickedHex={q,r};
+  showInfo(hex);
+
+  // Zug auf markiertes Feld
+  if(G.movableSet&&G.movableSet.has(key(q,r))&&G.selected){
+    moveArmy(G.selected.q,G.selected.r,q,r);
+    return;
+  }
+
+  // Eigenen Feldheer auswählen (nur wenn noch kein Zug)
+  if(!G.moved&&hasField(q,r,G.current)){
+    if(G.selected&&G.selected.q===q&&G.selected.r===r){
+      G.selected=null; G.movableSet=null;
+      setStatus('Figur abgewählt.');
+    } else {
+      selectHex(q,r);
+    }
+    return;
+  }
+
+  // Sonst: nur Info anzeigen
+  G.selected=null; G.movableSet=null;
+  if(G.moved) setStatus('Zug bereits gespielt – "Zug beenden" drücken.');
+  else        setStatus('Wähle ein Feld mit deinen Feldtruppen (⚔).');
+}
+
+function selectHex(q,r){
+  G.selected={q,r};
+  const maxMove  = getMaxMoveAtHex(q, r, G.current);
+  const reachable = new Set();
+
+  hexNeighbors(q,r).forEach(nb=>{
+    const h = G.hexMap[key(nb.q,nb.r)];
+    if(!h || !isPassable(h, G.current)) return;     // See/Berge blockieren
+    if(hasField(nb.q,nb.r,G.current)) return;       // eigene Einheiten blockieren
+    reachable.add(key(nb.q,nb.r));
+
+    // Move 2: durch passierbare Nicht-Sumpf-Felder weiterziehen
+    if(maxMove >= 2 && h.terrain !== 'sumpf'){
+      hexNeighbors(nb.q,nb.r).forEach(nb2=>{
+        if(nb2.q===q && nb2.r===r) return;           // Startfeld nicht zurück
+        const h2 = G.hexMap[key(nb2.q,nb2.r)];
+        if(!h2 || !isPassable(h2, G.current)) return;
+        if(hasField(nb2.q,nb2.r,G.current)) return;
+        reachable.add(key(nb2.q,nb2.r));
+      });
+    }
+  });
+
+  G.movableSet = reachable;
+  const cnt=fieldCount(q,r,G.current);
+  setStatus(`${cnt} Feldheer ausgewählt – grün=frei, orange=Sumpf, kein Rahmen=blockiert.`);
+}
+
+function moveArmy(fromQ,fromR,toQ,toR){
+  const from=G.hexMap[key(fromQ,fromR)];
+  const to  =G.hexMap[key(toQ,toR)];
+  const cnt=from.fieldUnits[G.current]||0;
+
+  from.fieldUnits[G.current]=0;
+  to.fieldUnits[G.current]=(to.fieldUnits[G.current]||0)+cnt;
+
+  // Einheiten-Objekte auf das Zielfeld verschieben
+  const fromLoc = unitLocKey(fromQ, fromR);
+  const toLoc   = unitLocKey(toQ, toR);
+  G.units.forEach((u, i) => {
+    if(u.owner === `player_${G.current}` && u.location === fromLoc && !u.inGarrison)
+      G.units[i] = { ...u, location: toLoc };
+  });
+
+  G.selected=null; G.movableSet=null; G.moved=true;
+  document.getElementById('end-turn-btn').classList.add('ready');
+  const dest=to.castleName||`(${toQ},${toR})`;
+
+  // Feind auf Zielfeld? → Kampf initiieren + Fernkampf automatisch, dann Overlay öffnen
+  const defenderIdx = getDefenderAtHex(toQ, toR, G.current);
+  if(defenderIdx !== null){
+    initCombat(G.current, defenderIdx, toQ, toR, fromQ, fromR);
+    executeFernkampf();  // Bogenschützen / Tribok auto-ausgeführt (keine Spielerwahl)
+    openCombatOverlay();
+    setStatus(`⚔ Kampf auf ${dest} – Fernkampf abgeschlossen.`);
+    return;
+  }
+
+  setStatus(`Feldheer nach ${dest} bewegt. "Zug beenden" drücken.`);
+  showInfo(to);
+}
+
+function endTurn(){
+  if(!G.moved) return;
+  if(combatState.phase !== COMBAT_STATES.IDLE){
+    setStatus('Kampf noch nicht abgeschlossen – bitte zuerst den Kampf beenden.');
+    return;
+  }
+  G.current=(G.current+1)%G.numPlayers;
+  if(G.current===0) G.round++;
+  G.selected=null; G.movableSet=null; G.moved=false; G.clickedHex=null;
+  document.getElementById('end-turn-btn').classList.remove('ready');
+  hideInfo();
+  updateHUD();
+  setStatus(`${PLAYER_NAMES[G.current]} ist am Zug. Wähle Feldtruppen.`);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   UI-HILFEN
+   ══════════════════════════════════════════════════════════════ */
+function updateHUD(){
+  document.getElementById('round-disp').textContent=`Runde ${G.round}`;
+  document.getElementById('player-badge-dot').style.background=PLAYER_COLORS[G.current];
+  document.getElementById('player-name-disp').textContent=`${PLAYER_NAMES[G.current]} ist am Zug`;
+  // Spieler-Chips
+  const c=document.getElementById('player-chips'); c.innerHTML='';
+  for(let i=0;i<G.numPlayers;i++){
+    const d=document.createElement('div');
+    d.className='p-chip'+(i===G.current?' active-chip':'');
+    d.innerHTML=`<span class="p-dot" style="background:${PLAYER_COLORS[i]}"></span>
+                 <span>${PLAYER_NAMES[i]}</span>`;
+    c.appendChild(d);
+  }
+}
+
+function setStatus(msg){
+  const s=document.getElementById('status-bar'); if(s) s.textContent=msg;
+}
+
+const TYPE_LABEL={
+  [T.CENTER]:'Zentrales Kaiserreich',
+  [T.HOME]:'Heimatkönigreich',
+  [T.MOUNTAIN]:'Gebirge',
+  [T.NEUTRAL]:'Neutrale Provinz'
+};
+
+function showInfo(hex){
+  const panel=document.getElementById('info-panel');
+  document.getElementById('info-title').textContent=hex.castleName||TYPE_LABEL[hex.type]||'Unbekannt';
+  let lines=[`Typ: ${TYPE_LABEL[hex.type]||hex.type}`];
+  if(hex.terrain && hex.terrain !== 'normal')
+    lines.push(TERRAIN_LABELS[hex.terrain] || hex.terrain);
+  if(hex.castles>0) lines.push(`Burgen: ${'🏰'.repeat(hex.castles)}`);
+  const own=hex.owner!==null?`<span style="color:${PLAYER_COLORS[hex.owner]}">${PLAYER_NAMES[hex.owner]}</span>`:'Niemandsland';
+  lines.push(`Besitzer: ${own}`);
+  const fKeys=Object.keys(hex.fieldUnits).filter(p=>hex.fieldUnits[p]>0);
+  if(fKeys.length) lines.push('Feldheer ⚔: '+fKeys.map(p=>`<span style="color:${PLAYER_COLORS[p]}">${PLAYER_NAMES[p]}: ${hex.fieldUnits[p]}</span>`).join(', '));
+  const gKeys=Object.keys(hex.garrison).filter(p=>hex.garrison[p]>0);
+  if(gKeys.length) lines.push('Besatzung 🛡: '+gKeys.map(p=>`<span style="color:${PLAYER_COLORS[p]}">${PLAYER_NAMES[p]}: ${hex.garrison[p]}</span>`).join(', '));
+  document.getElementById('info-body').innerHTML=lines.join('<br>');
+  panel.style.display='block';
+}
+
+function hideInfo(){
+  document.getElementById('info-panel').style.display='none';
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SETUP & START
+   ══════════════════════════════════════════════════════════════ */
+let chosenPlayers=6;
+
+(function buildSetupUI(){
+  const row=document.getElementById('player-select-row');
+  for(let n=2;n<=6;n++){
+    const btn=document.createElement('button');
+    btn.className='player-btn'+(n===6?' selected':'');
+    btn.textContent=n;
+    btn.onclick=()=>{
+      chosenPlayers=n;
+      document.querySelectorAll('.player-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+    };
+    row.appendChild(btn);
+  }
+})();
+
+/* ══════════════════════════════════════════════════════════════
+   FRAKTIONSWAHL-LOGIK
+   ══════════════════════════════════════════════════════════════ */
+let _factionPickIdx = 0;   // welcher Spieler gerade wählt
+let _chosenFactions = [];  // [playerIdx] → factionKey
+
+function startGame(){
+  G.numPlayers = chosenPlayers;
+  _factionPickIdx = 0;
+  _chosenFactions = new Array(chosenPlayers).fill(null);
+
+  document.getElementById('setup-screen').style.display = 'none';
+  showFactionScreen();
+}
+
+function showFactionScreen(){
+  const screen = document.getElementById('faction-screen');
+  screen.style.display = 'flex';
+
+  const p = _factionPickIdx;
+  document.getElementById('faction-prompt').innerHTML =
+    `<span style="color:${PLAYER_COLORS[p]}">${PLAYER_NAMES[p]}</span> wählt eine Fraktion:`;
+
+  renderFactionCards();
+}
+
+function renderFactionCards(){
+  const grid = document.getElementById('faction-grid');
+  grid.innerHTML = '';
+  const takenKeys = new Set(_chosenFactions.filter(Boolean));
+
+  FACTION_KEYS.forEach(fkey => {
+    const f   = FACTIONS[fkey];
+    const gen = f.general;
+    const taken = takenKeys.has(fkey);
+
+    const card = document.createElement('div');
+    card.className = 'faction-card' + (taken ? ' taken' : '');
+    card.innerHTML = `
+      <h3>${f.name}</h3>
+      <div class="fc-flavor">${f.flavor}</div>
+      <div class="fc-general-block">
+        <strong>General: ${gen.name}</strong>
+        &nbsp;·&nbsp;Kosten: ${gen.cost}G
+        &nbsp;·&nbsp;Stärke: ${gen.strength}
+        &nbsp;·&nbsp;Bewegung: ${gen.move}
+        ${gen.ranged ? '&nbsp;·&nbsp;Fernkampf' : ''}
+        <div class="fc-ability">⚡ ${gen.ability.description}</div>
+      </div>`;
+
+    if(!taken) card.addEventListener('click', () => chooseFaction(fkey));
+    grid.appendChild(card);
+  });
+}
+
+function chooseFaction(fkey){
+  _chosenFactions[_factionPickIdx] = fkey;
+  _factionPickIdx++;
+
+  if(_factionPickIdx >= G.numPlayers){
+    // Alle haben gewählt → Spiel starten
+    document.getElementById('faction-screen').style.display = 'none';
+    launchGame();
+  } else {
+    showFactionScreen();
+  }
+}
+
+function launchGame(){
+  _mapBounds = null;
+
+  // Spieler-Objekte initialisieren
+  G.players = [];
+  for(let i=0; i<G.numPlayers; i++){
+    G.players.push({
+      idx:          i,
+      name:         PLAYER_NAMES[i],
+      color:        PLAYER_COLORS[i],
+      faction:      _chosenFactions[i],
+      gold:         10,
+      influence:    3,
+      generalAlive: true,
+    });
+  }
+
+  document.getElementById('game-screen').style.display = 'block';
+
+  initCanvas();
+  buildMap();
+  placeStartUnits();
+  initUnitObjects();
+
+  const b  = mapBounds();
+  const cx = (b.x0+b.x1)/2, cy = (b.y0+b.y1)/2;
+  CAM.scale = Math.min(canvas.width/(b.w*1.12), canvas.height/(b.h*1.12), 0.8);
+  CAM.x = canvas.width /2 - cx*CAM.scale;
+  CAM.y = canvas.height/2 - cy*CAM.scale;
+
+  initInput();
+  updateHUD();
+  setStatus(`${PLAYER_NAMES[0]} ist am Zug. Klicke auf deine Feldtruppen (⚔) um zu ziehen.`);
+
+  // Tiles im Hintergrund laden – loop() startet sofort, Fallback-Farben bis Tiles bereit
+  loadTerrainTiles(() => {});
+  loop();
+}
+</script>
+</body>
+</html>
